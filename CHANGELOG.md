@@ -2,6 +2,13 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## Repository changes since 0.3.4
+
+These change the repository's tests and tooling. The published packages are unchanged.
+
+- `ws` 8.23.0 for the repository's test dependencies, for a high advisory (GHSA-37g9-w4hg-h9qr) in the version `viem` brings in. 8.23.0 was published on 12 November.
+- RFC 0007, post-quantum seals, is open for comment.
+
 ## 0.3.4 (December 2026)
 
 **New**
