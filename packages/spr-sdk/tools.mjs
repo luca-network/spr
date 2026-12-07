@@ -61,6 +61,11 @@ export function sprTools(book) {
       run: (a) => book.cancelIntent(a.intent_id, a.reason) },
     { name: "get_intent", description: "Look up one of your intents to see whether it is open, matched, expired or withdrawn, such as before paying against an older intent.", parameters: obj({ intent_id: str }, ["intent_id"]),
       run: (a) => book.getIntent(a.intent_id) },
+    { name: "list_intents", description: "Lists your intents, oldest first, with each one's status (open, matched, expired or withdrawn), purpose, cap, payee, expiry and the records paid under it. Use status \"open\" to find purchases you declared and have not paid or withdrawn, such as after a restart. Returns up to limit intents (100 by default) and next_cursor; pass next_cursor back as cursor for the next page, until it is null.",
+      parameters: obj({ status: { type: "string", enum: ["open", "matched", "expired", "withdrawn"], description: "Only intents with this status" },
+        limit: { type: "integer", description: "At most this many intents, 1 to 1000; 100 if left out" },
+        cursor: { type: "string", description: "next_cursor from the previous page; leave out for the first page" } }),
+      run: (a) => book.listIntents({ status: a?.status, limit: a?.limit, cursor: a?.cursor }) },
     { name: "verify_record", description: "Call this when someone asks whether a record is genuine: checks that a record in your company's book is intact and signed by its key.", parameters: obj({ record_id: str }, ["record_id"]),
       run: (a) => book.verifyRecord(a.record_id) },
   ];

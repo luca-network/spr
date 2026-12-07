@@ -23,9 +23,16 @@ import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import * as L from "@luca-network/spr";
 
-export const SDK_PRODUCER = { name: "spr-sdk", version: "0.3.3" };
+export const SDK_PRODUCER = { name: "spr-sdk", version: "0.3.4" };
 const RECORD_SCHEMA = "luca.record/0.7";   // SPR section 6; the hosted service seals the same schema
 const INTENT_SCHEMA = "luca.intent/0.1";
+const INTENT_STATUSES = ["open", "matched", "expired", "withdrawn"];
+const PAGE_DEFAULT = 100, PAGE_MAX = 1000;
+const pageLimit = (n) => { if (n == null) return PAGE_DEFAULT; const v = Number(n); if (!Number.isInteger(v) || v < 1) throw new Error("limit is a whole number of at least 1"); return Math.min(v, PAGE_MAX); };
+const cursorOf = (c) => { if (c == null || c === "") return 0; const m = /^o:(\d{1,9})$/.exec(String(c)); if (!m) throw new Error("cursor is the next_cursor of an earlier page"); return Number(m[1]); };
+const recordSummary = (r) => ({ record_id: r.payload.record_id, rail: r.payload.rail, amount_minor: r.payload.amount_minor,
+  currency: r.payload.currency, settled_on: r.payload.settled_on, counterparty: r.payload.counterparty, intent_id: r.payload.intent?.intent_id ?? null,
+  within_consent: r.payload.consent?.within_consent ?? null, payload_sha256: r.seal.payload_sha256 });
 const CLOCK_SKEW_MS = 2 * 60_000;
 
 const iso = (d) => d.toISOString().replace(/\.000Z$/, "Z");
@@ -916,9 +923,56 @@ export class SprBook {
 
   listRecords(opts = {}) {
     this.refresh();
-    return (opts.all ? this.records : this.current()).map((r) => ({ record_id: r.payload.record_id, rail: r.payload.rail, amount_minor: r.payload.amount_minor,
-      currency: r.payload.currency, settled_on: r.payload.settled_on, counterparty: r.payload.counterparty, intent_id: r.payload.intent?.intent_id ?? null,
-      within_consent: r.payload.consent?.within_consent ?? null, payload_sha256: r.seal.payload_sha256 }));
+    return (opts.all ? this.records : this.current()).map(recordSummary);
+  }
+
+  // One page of the book's payments, oldest first. The cursor is a position in the book, which only grows, so a page
+  // never repeats or skips a payment that was already there; filters are applied within the page's range.
+  pageRecords(opts = {}) {
+    this.refresh();
+    const base = opts.all ? this.records : this.current();
+    const limit = pageLimit(opts.limit), start = cursorOf(opts.cursor);
+    const from = opts.from ? String(opts.from).slice(0, 10) : null, to = opts.to ? String(opts.to).slice(0, 10) : null;
+    const rail = opts.rail ? String(opts.rail) : null, out = [];
+    let i = start;
+    for (; i < base.length && out.length < limit; i++) {
+      const p = base[i].payload, day = String(p.settled_on ?? "").slice(0, 10);
+      if ((from && day < from) || (to && day > to) || (rail && p.rail !== rail)) continue;
+      out.push(recordSummary(base[i]));
+    }
+    return { records: out, next_cursor: i < base.length ? `o:${i}` : null };
+  }
+
+  // One payment's record: its current version (or a named version) with the seal, and how many versions it has.
+  getRecord(recordId) {
+    this.refresh();
+    const r = this.records.find((x) => x.payload.record_id === recordId);
+    if (!r) throw new Error(`No record ${recordId} in this book`);
+    const versions = this.records.filter((x) => paymentKey(x.payload) === paymentKey(r.payload));
+    const latest = versions[versions.length - 1];
+    return { payload: r.payload, seal: r.seal, current: latest === r, versions: versions.map((x) => x.payload.record_id) };
+  }
+
+  // The book's intents, oldest first, each with its status (open, matched, expired or withdrawn) and the records paid
+  // under it. status narrows the list; the cursor works as in pageRecords.
+  listIntents(opts = {}) {
+    this.refresh();
+    const paid = new Map();
+    for (const r of this.current()) { const id = r.payload.intent?.intent_id; if (id) { if (!paid.has(id)) paid.set(id, []); paid.get(id).push(r.payload.record_id); } }
+    const all = [...this.intents.values()], now = this.now();
+    const want = opts.status ? String(opts.status) : null;
+    if (want && !INTENT_STATUSES.includes(want)) throw new Error(`status is one of ${INTENT_STATUSES.join(", ")}`);
+    const limit = pageLimit(opts.limit), start = cursorOf(opts.cursor), out = [];
+    let i = start;
+    for (; i < all.length && out.length < limit; i++) {
+      const p = all[i].payload, records = paid.get(p.intent_id) ?? [];
+      const status = this.cancellations.has(p.intent_id) ? "withdrawn" : records.length ? "matched" : new Date(p.expires_at) < now ? "expired" : "open";
+      if (want && status !== want) continue;
+      out.push({ intent_id: p.intent_id, status, purpose: p.purpose, counterparty: p.counterparty ?? null, payee: p.payee ?? null,
+        max_amount_minor: p.max_amount_minor ?? null, currency: p.currency ?? null, declared_at: p.declared_at, expires_at: p.expires_at, records,
+        payload_sha256: all[i].seal.payload_sha256 });
+    }
+    return { intents: out, next_cursor: i < all.length ? `o:${i}` : null };
   }
 
   // The book's public key: what finance registers with Luca once, so the book can be sent (sendToLuca).

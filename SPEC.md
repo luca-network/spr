@@ -41,6 +41,8 @@ SHA-256, written as 64 lower-case hexadecimal characters. Text is hashed as UTF-
 
 A reader that registered a key with its algorithm SHOULD use that algorithm, whatever the seal says.
 
+A reader MUST treat a seal as failing when the algorithm in use, the registered key's or else the seal's, is not one it knows. It never checks such a seal as if it were Ed25519. A record sealed under a newer algorithm then fails closed in an older reader, and a good Ed25519 seal relabeled with another algorithm's name does not pass as that algorithm.
+
 **The seal object:**
 
 | Member | Meaning |

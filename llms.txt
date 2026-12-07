@@ -18,7 +18,7 @@ Use SPR when an agent pays for something (x402, Stripe, cards or other rails) an
 - `check_payment`: call before paying, with the payee taken from the payment request (`payee_id`) and any invoice number (`invoice_ref`); if it declines, do not pay
 - `record_settlement`: call after paying, with the rail's own reference and the time it settled
 - `cancel_intent`: withdraw an intent that will not be paid
-- `get_intent`, `verify_record`, `list_records`, `export_package`: read and check the book
+- `get_intent`, `list_intents`, `verify_record`, `list_records`, `get_record`, `export_package`: read and check the book (`list_intents` and `list_records` return pages with a `next_cursor`)
 
 ## Format
 

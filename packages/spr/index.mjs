@@ -92,21 +92,24 @@ export function normalizeSeal(seal) {
 
 // Checks a seal with a public key. key_matches is false when that key is not the one the seal names.
 // `algorithm` overrides the seal's own, for a reader that registered the key with its algorithm.
+// The algorithm in use (the registered key's, else the seal's) must be one this version knows. An unknown one fails
+// the seal, with algorithm_known false; it is never checked as if it were Ed25519 (section 3).
 export function verifySeal(payload, seal, publicKey, algorithm) {
   const s = normalizeSeal(seal);
+  const alg = algorithm ?? s.algorithm;
+  const algorithm_known = SEAL_ALGORITHMS.includes(alg);
   let canonical;
-  try { canonical = canonicalize(payload); } catch { return { ok: false, hash_matches: false, signature_valid: false, key_matches: false }; }
+  try { canonical = canonicalize(payload); } catch { return { ok: false, algorithm_known, hash_matches: false, signature_valid: false, key_matches: false }; }
   const hash_matches = sha256Hex(canonical) === s.payload_sha256;
   let pub = null;
   try { pub = publicKey ? asPublic(publicKey) : null; } catch { pub = null; }
   let key_matches = false;
   try { key_matches = Boolean(pub) && (!s.key_id || keyIdFor(pub) === s.key_id); } catch { key_matches = false; }
-  const alg = algorithm ?? s.algorithm;
   let signature_valid = false;
   try {
-    if (pub) signature_valid = verify(null, alg === "ed25519-digest" ? digestMessage(s.payload_sha256) : Buffer.from(canonical, "utf8"), pub, Buffer.from(s.signature, "base64"));
+    if (pub && algorithm_known) signature_valid = verify(null, alg === "ed25519-digest" ? digestMessage(s.payload_sha256) : Buffer.from(canonical, "utf8"), pub, Buffer.from(s.signature, "base64"));
   } catch { signature_valid = false; }
-  return { ok: hash_matches && signature_valid && key_matches, hash_matches, signature_valid, key_matches };
+  return { ok: algorithm_known && hash_matches && signature_valid && key_matches, algorithm_known, hash_matches, signature_valid, key_matches };
 }
 
 // ---- 4. Merkle trees -------------------------------------------------------------------------------------
@@ -252,7 +255,7 @@ export function checkKeyHandover(row, keys) {
   const prev = keys instanceof Map ? keys.get(h.from) : keys?.[h.from];
   if (!prev) return { ok: false, detail: `key ${h.from} is not in the list of keys` };
   const v = verifySeal(h, s, prev.public_pem, prev.algorithm ?? s.algorithm);
-  return { ok: v.ok, detail: v.ok ? "" : !v.hash_matches ? "the handover is not the one sealed" : "the earlier key's signature does not verify" };
+  return { ok: v.ok, detail: v.ok ? "" : !v.algorithm_known ? "the seal names an algorithm this version does not know" : !v.hash_matches ? "the handover is not the one sealed" : "the earlier key's signature does not verify" };
 }
 
 // A key the company gives one job (RFC 0003, proposed). The key row carries the grant: { key_id, public_pem,
@@ -273,7 +276,7 @@ export function checkKeyRole(row, keys) {
   if (!prev) return { ok: false, detail: `key ${d.from} is not in the list of keys` };
   if (prev.delegation) return { ok: false, detail: `key ${d.from} has a role of its own and cannot give one` };
   const v = verifySeal(d, s, prev.public_pem, prev.algorithm ?? s.algorithm);
-  return { ok: v.ok, detail: v.ok ? "" : !v.hash_matches ? "the grant is not the one sealed" : "the giving key's signature does not verify" };
+  return { ok: v.ok, detail: v.ok ? "" : !v.algorithm_known ? "the seal names an algorithm this version does not know" : !v.hash_matches ? "the grant is not the one sealed" : "the giving key's signature does not verify" };
 }
 // The role of each key: "closing" where a valid grant gives it, "records" for every other key.
 export function keyRoleOf(keyId, keys) {
@@ -632,7 +635,7 @@ export function verifyPackage(read, opts = {}) {
     const k = keys.get(s.key_id);
     if (!k) return { ok: false, detail: `key ${s.key_id} is not in keys.jsonl` };
     const v = verifySeal(payload, s, k.public_pem, k.algorithm ?? s.algorithm);
-    return { ok: v.ok, detail: v.ok ? "" : !v.hash_matches ? "the payload's hash is not the sealed hash" : "the signature does not verify with that key" };
+    return { ok: v.ok, detail: v.ok ? "" : !v.algorithm_known ? "the seal names an algorithm this version does not know" : !v.hash_matches ? "the payload's hash is not the sealed hash" : "the signature does not verify with that key" };
   };
   // A key handed over from an earlier one carries the handover, sealed by the earlier key (section 3).
   const goodHandover = new Set();
@@ -764,7 +767,7 @@ export function verifyPackage(read, opts = {}) {
     try { keyOk = isKeyId(k.key_id) && keyIdFor(k.public_pem) === k.key_id && s.key_id === k.key_id; } catch {}
     const v = keyOk ? verifySeal(b.intent.payload, s, k.public_pem, k.algorithm ?? s.algorithm) : null;
     check(`the buyer's intent ${id} is sealed by the buyer's key ${k.key_id}`, Boolean(v?.ok),
-      !keyOk ? "the key beside it is not the key that sealed it" : v.ok ? "" : !v.hash_matches ? "the payload's hash is not the sealed hash" : "the signature does not verify with that key");
+      !keyOk ? "the key beside it is not the key that sealed it" : v.ok ? "" : !v.algorithm_known ? "the seal names an algorithm this version does not know" : !v.hash_matches ? "the payload's hash is not the sealed hash" : "the signature does not verify with that key");
     const c = checkIntent(b?.intent?.payload);
     check(`the buyer's intent ${id} has the core fields`, c.ok, c.problems.join("; "));
     if (s.key_id) buyerSigners.add(s.key_id);

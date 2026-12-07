@@ -231,6 +231,143 @@
       }
     }
   ],
+  "unknown_algorithms": [
+    {
+      "name": "a good ed25519 seal relabeled ml-dsa-65",
+      "seal": {
+        "payload_sha256": "4e604cc5918b9891bf78239c1bf5f35d7c0ed3f6a5bbe6ea36dd99c32f0b119a",
+        "signature": "OTiwN/ZOLDwCt+nxM3WAIfD8Bh8BSuh2njm5v3BgMdd2rcjubDd+PkqnqUanNeAEbJfVYrGI69LO4U/j3OXrAQ==",
+        "key_id": "ed25519:a00579fb9f411e66",
+        "algorithm": "ml-dsa-65"
+      },
+      "registered_algorithm": null,
+      "verifies": false,
+      "algorithm_known": false,
+      "key": "rfc8032_test1",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      }
+    },
+    {
+      "name": "the algorithm left out, which means ed25519",
+      "seal": {
+        "payload_sha256": "4e604cc5918b9891bf78239c1bf5f35d7c0ed3f6a5bbe6ea36dd99c32f0b119a",
+        "signature": "OTiwN/ZOLDwCt+nxM3WAIfD8Bh8BSuh2njm5v3BgMdd2rcjubDd+PkqnqUanNeAEbJfVYrGI69LO4U/j3OXrAQ==",
+        "key_id": "ed25519:a00579fb9f411e66"
+      },
+      "registered_algorithm": null,
+      "verifies": true,
+      "algorithm_known": true,
+      "key": "rfc8032_test1",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      }
+    },
+    {
+      "name": "a relabeled seal, the key registered as ed25519",
+      "seal": {
+        "payload_sha256": "4e604cc5918b9891bf78239c1bf5f35d7c0ed3f6a5bbe6ea36dd99c32f0b119a",
+        "signature": "OTiwN/ZOLDwCt+nxM3WAIfD8Bh8BSuh2njm5v3BgMdd2rcjubDd+PkqnqUanNeAEbJfVYrGI69LO4U/j3OXrAQ==",
+        "key_id": "ed25519:a00579fb9f411e66",
+        "algorithm": "ml-dsa-65"
+      },
+      "registered_algorithm": "ed25519",
+      "verifies": true,
+      "algorithm_known": true,
+      "key": "rfc8032_test1",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      }
+    },
+    {
+      "name": "a good seal, the key registered with an unknown algorithm",
+      "seal": {
+        "payload_sha256": "4e604cc5918b9891bf78239c1bf5f35d7c0ed3f6a5bbe6ea36dd99c32f0b119a",
+        "signature": "OTiwN/ZOLDwCt+nxM3WAIfD8Bh8BSuh2njm5v3BgMdd2rcjubDd+PkqnqUanNeAEbJfVYrGI69LO4U/j3OXrAQ==",
+        "key_id": "ed25519:a00579fb9f411e66",
+        "algorithm": "ed25519"
+      },
+      "registered_algorithm": "ml-dsa-65",
+      "verifies": false,
+      "algorithm_known": false,
+      "key": "rfc8032_test1",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      }
+    }
+  ],
   "merkle": [
     {
       "name": "no leaves",
