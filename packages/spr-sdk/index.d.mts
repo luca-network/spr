@@ -44,6 +44,8 @@ export interface PaymentCheck { id: string; decision: "approve" | "decline"; aut
 export interface Label { label_id: string; record_id: string; shared: any; shared_sha256: string; sign_this: string; signatures: any[]; state?: string }
 export declare const PART_MAX_RECORDS: number;
 export declare const PART_MAX_BYTES: number;
+export interface RecordSummary { record_id: string; rail: string; amount_minor: number; currency: string; settled_on: string; counterparty: string | null; intent_id: string | null; within_consent: boolean | null; payload_sha256: string }
+export interface IntentSummary { intent_id: string; status: "open" | "matched" | "expired" | "withdrawn"; purpose: string; counterparty: string | null; payee: any; max_amount_minor: number | null; currency: string | null; declared_at: string; expires_at: string; records: string[]; payload_sha256: string }
 export declare class SprBook {
   constructor(cfg: BookConfig);
   readonly dir: string; readonly keyId: string;
@@ -59,7 +61,10 @@ export declare class SprBook {
   label(recordId: string, opts: { counterparty: string; product?: { code: string; label: string } | null; tax?: { jurisdiction?: string; treatment?: string }; network?: string; service_period?: unknown }): Label;
   counterpartySignature(labelId: string, jwk: Record<string, any>, signature: string): Label;
   verifyRecord(recordId: string): SealCheck & { record_id: string; core_fields: CoreCheck; key_id: string; how_to_check: string };
-  listRecords(opts?: { all?: boolean }): { record_id: string; rail: string; amount_minor: number; currency: string; settled_on: string; counterparty: string | null; intent_id: string | null; within_consent: boolean | null; payload_sha256: string }[];
+  listRecords(opts?: { all?: boolean }): RecordSummary[];
+  pageRecords(opts?: { all?: boolean; limit?: number; cursor?: string | null; from?: string; to?: string; rail?: string }): { records: RecordSummary[]; next_cursor: string | null };
+  getRecord(recordId: string): { payload: any; seal: any; current: boolean; versions: string[] };
+  listIntents(opts?: { status?: "open" | "matched" | "expired" | "withdrawn"; limit?: number; cursor?: string | null }): { intents: IntentSummary[]; next_cursor: string | null };
   exportPackage(outDir: string, opts?: { overwrite?: boolean }): { folder: string; files: string[]; verified: boolean; passed: number; failed: number };
   /** RFC 0003 (proposed): seals a statement of every record dated from `from` to `to` (YYYY-MM-DD), naming the statement before. */
   closePeriod(from: string, to: string, opts?: { reason?: string; /** The private key of a key given the closing role; finance's, never the agent's. */ closingKey?: string | import("node:crypto").KeyObject }): { status: "closed" | "restated" | "unchanged" | "changed"; period: any; seal?: any; sealed?: false; how?: string; closed_by?: string; closing_key?: boolean };

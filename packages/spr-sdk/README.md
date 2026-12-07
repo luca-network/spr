@@ -56,6 +56,19 @@ Each call that carries `luca` options goes through these steps:
 
 Sellers and facilitators change nothing. A call without `luca` options passes straight through.
 
+## MPP and AP2: checked before paying
+
+```js
+import { guardMppFetch, guardAp2, bookCheck } from "@luca-network/spr-sdk/precheck";
+
+const check = bookCheck(book);                      // the book's own limits; lucaCheck({ apiKey }) asks a hosted Luca account
+const mppFetch = guardMppFetch(fetch, { check });   // give this fetch to the MPP client
+const beforeSigning = guardAp2({ check });
+await beforeSigning(closedMandate, openMandate);    // call before the agent signs a closed AP2 payment mandate
+```
+
+`guardMppFetch` reads the seller's 402 challenge and asks the check before the MPP client builds a credential. `guardAp2` asks before the agent signs. A decline throws `PaymentDeclinedByLuca`, with the reasons, and nothing is signed.
+
 ## OpenAI Agents SDK and LangChain
 
 ```js
@@ -122,8 +135,8 @@ out.verified;   // true: the export checked itself before returning
 Anyone can then check it with no Luca code, in either language. Give the checker the company's public key, obtained from the company and never from the package, to check whose package it is:
 
 ```
-npx spr-verify ./books-export --key company-public-key.pem     # or --key ed25519:<key ID>
-python -m spr ./books-export --key company-public-key.pem
+npx -y @luca-network/spr ./books-export --key company-public-key.pem     # or --key ed25519:<key ID>
+python -m spr ./books-export --key company-public-key.pem              # after pip install spr-sdk
 ```
 
 `book.publicKey()` gives the key to hand out. Without `--key`, the result ends "consistency only": the package agrees with the keys it carries, which anyone can arrange with a key of their own.

@@ -88,7 +88,7 @@ test("the book's calls as tools in the OpenAI Agents SDK and LangChain", async (
   const dir = mkdtempSync(join(tmpdir(), "spr-tools-"));
   try {
     const book = new SprBook({ dir, agentId: "agt_tools", entity: "Example Co" });
-    assert.deepEqual(sprTools(book).map((t) => t.name), ["record_intent", "check_payment", "record_settlement", "cancel_intent", "get_intent", "verify_record"]);
+    assert.deepEqual(sprTools(book).map((t) => t.name), ["record_intent", "check_payment", "record_settlement", "cancel_intent", "get_intent", "list_intents", "verify_record"]);
     const { tool: oaTool } = await import("@openai/agents");
     const oa = toOpenAIAgentsTools(book, oaTool);
     const declare = oa.find((t) => t.name === "record_intent");

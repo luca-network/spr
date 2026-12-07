@@ -11,7 +11,7 @@ export declare function hashSourcePayload(value: unknown): string;
 export type SealAlgorithm = "ed25519" | "ed25519-digest";
 export interface Seal { payload_sha256: string; signature: string; key_id: string; algorithm: SealAlgorithm | string }
 export interface SealLike { payload_sha256?: string; payloadHash?: string; payload_hash?: string; signature: string; key_id?: string; keyId?: string; algorithm?: string }
-export interface SealCheck { ok: boolean; hash_matches: boolean; signature_valid: boolean; key_matches: boolean }
+export interface SealCheck { ok: boolean; algorithm_known: boolean; hash_matches: boolean; signature_valid: boolean; key_matches: boolean }
 
 export declare function keyIdFor(key: KeyObject | string): string;
 export declare function publicKeyPemOf(key: KeyObject | string): string;

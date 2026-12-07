@@ -2,12 +2,24 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
-## Repository changes since 0.3.3
+## 0.3.4 (December 2026)
 
-These change the repository's tests and tooling. The published packages are unchanged.
+**New**
+- **Checks before paying on MPP and AP2.** `@luca-network/spr-sdk/precheck`: `guardMppFetch` wraps the fetch an MPP client uses, so a seller's 402 challenge is checked before the client builds a credential, and a decline throws `PaymentDeclinedByLuca`; `guardAp2` is called before an agent signs a closed AP2 payment mandate. Both take any check function: the book's own limits (`bookCheck`), a hosted Luca account (`lucaCheck`) or a wallet's.
+- **Intents by status.** `book.listIntents({ status, limit, cursor })` (Python: `list_intents`) and the `list_intents` tool list the book's intents with their status (open, matched, expired or withdrawn), so an agent that restarts can find purchases it declared and has not paid or withdrawn.
+- **One record in full.** `book.getRecord(recordId)` (Python: `get_record`) and the MCP server's `get_record` tool return a payment's sealed record, whether it is the current version, and every version's `record_id`.
+- **Pages.** `book.pageRecords({ limit, cursor, from, to, rail })` (Python: `page_records`) returns a page of payments and a `next_cursor`. The cursor is a position in the book, which only grows, so paging never repeats or skips a payment.
 
+**Changed**
+- The MCP server's `list_records` returns a page: `{ records, next_cursor }`, 100 payments by default and at most 1,000, with optional `from`, `to` and `rail`. Before, it returned the whole book as one list. `book.listRecords()` (Python: `list_records`) is unchanged.
+
+**Fixed**
+- **A seal under an algorithm the library does not know now fails.** Before, `verifySeal` (Python: `verify_seal`) checked such a seal as if it were Ed25519, so a good Ed25519 seal relabeled with another algorithm's name still verified. Now the seal fails, the result's new `algorithm_known` says why, and the checkers name it. A key registered with its algorithm still decides, whatever the seal says. Section 3 of the spec states the rule, and four conformance cases cover it (`unknown_algorithms` in `vectors.json`). Every seal any of these versions has made is unaffected.
+
+**Repository**
 - Test and example dependencies updated: `@openai/agents` 0.22.0, `@langchain/core` 1.4.1, `@x402/core`, `@x402/evm` and `@x402/fetch` 2.31.0, `viem` 2.57.20. Each is a version published at least two weeks before the update, and the lockfile holds nothing newer.
 - Dependabot proposes a new version once it has been published for 14 days.
+- `cross-spawn` 7.1.2 in the lockfile, for a critical advisory (GHSA-ghv9-86vm-4v8m). It is newer than two weeks; the advisory is the exception. The published packages do not pin it.
 - The sealing-speed tests compare the fastest of three batches, so a pause on a busy CI machine does not fail them.
 
 ## 0.3.3 (29 November 2026)

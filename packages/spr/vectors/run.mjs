@@ -36,6 +36,11 @@ export function runVectors(v) {
     check(`seal ${s.name}: verifies`, L.verifySeal(s.payload, s.seal, k.pub).ok);
     check(`seal ${s.name}: a changed payload fails`, !L.verifySeal(s.tampered, s.seal, k.pub).ok);
   }
+  for (const u of v.unknown_algorithms ?? []) {
+    const r = L.verifySeal(u.payload, u.seal, keys[u.key].pub, u.registered_algorithm ?? undefined);
+    check(`unknown algorithm: ${u.name}: verifies only when it should`, r.ok === u.verifies, `got ${r.ok}, want ${u.verifies}`);
+    same(`unknown algorithm: ${u.name}: algorithm known`, r.algorithm_known, u.algorithm_known);
+  }
   for (const m of v.merkle) {
     same(`merkle ${m.name}: root`, L.merkleRoot(m.leaves), m.root);
     for (const p of m.paths) {

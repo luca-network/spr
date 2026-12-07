@@ -145,11 +145,15 @@ def normalize_seal(s: dict) -> dict:
 
 
 def verify_seal(payload: Any, seal: dict, public_key, algorithm: Optional[str] = None) -> dict:
+    # The algorithm in use (the registered key's, else the seal's) must be one this version knows. An unknown one
+    # fails the seal, with algorithm_known False; it is never checked as if it were Ed25519 (section 3).
     s = normalize_seal(seal)
+    alg = algorithm or s["algorithm"]
+    algorithm_known = alg in SEAL_ALGORITHMS
     try:
         can = canonicalize(payload)
     except (ValueError, TypeError):
-        return {"ok": False, "hash_matches": False, "signature_valid": False, "key_matches": False}
+        return {"ok": False, "algorithm_known": algorithm_known, "hash_matches": False, "signature_valid": False, "key_matches": False}
     hash_matches = sha256_hex(can) == s["payload_sha256"]
     try:
         pub = _public(public_key) if public_key is not None else None
@@ -159,16 +163,15 @@ def verify_seal(payload: Any, seal: dict, public_key, algorithm: Optional[str] =
         key_matches = pub is not None and (not s["key_id"] or key_id_for(pub) == s["key_id"])
     except Exception:
         key_matches = False
-    alg = algorithm or s["algorithm"]
     signature_valid = False
-    if isinstance(pub, ed25519.Ed25519PublicKey):
+    if algorithm_known and isinstance(pub, ed25519.Ed25519PublicKey):
         try:
             pub.verify(base64.b64decode(s["signature"]), digest_message(s["payload_sha256"]) if alg == "ed25519-digest" else can.encode("utf-8"))
             signature_valid = True
         except (InvalidSignature, ValueError, TypeError):
             signature_valid = False
-    ok = hash_matches and signature_valid and key_matches
-    return {"ok": ok, "hash_matches": hash_matches, "signature_valid": signature_valid, "key_matches": key_matches}
+    ok = algorithm_known and hash_matches and signature_valid and key_matches
+    return {"ok": ok, "algorithm_known": algorithm_known, "hash_matches": hash_matches, "signature_valid": signature_valid, "key_matches": key_matches}
 
 
 # ---- 4. Merkle trees -------------------------------------------------------------------------------------
@@ -680,7 +683,7 @@ def check_key_handover(row: dict, keys: dict) -> dict:
     if not prev:
         return {"ok": False, "detail": f"key {h['from']} is not in the list of keys"}
     v = verify_seal(h, s, prev["public_pem"], prev.get("algorithm") or s["algorithm"])
-    return {"ok": v["ok"], "detail": "" if v["ok"] else "the handover is not the one sealed" if not v["hash_matches"] else "the earlier key's signature does not verify"}
+    return {"ok": v["ok"], "detail": "" if v["ok"] else "the seal names an algorithm this version does not know" if not v["algorithm_known"] else "the handover is not the one sealed" if not v["hash_matches"] else "the earlier key's signature does not verify"}
 
 
 # A key the company gives one job (RFC 0003, proposed). The key row carries the grant, sealed by the company's key that
@@ -711,7 +714,7 @@ def check_key_role(row: dict, keys: dict) -> dict:
     if prev.get("delegation"):
         return {"ok": False, "detail": f"key {d['from']} has a role of its own and cannot give one"}
     v = verify_seal(d, s, prev["public_pem"], prev.get("algorithm") or s["algorithm"])
-    return {"ok": v["ok"], "detail": "" if v["ok"] else "the grant is not the one sealed" if not v["hash_matches"] else "the giving key's signature does not verify"}
+    return {"ok": v["ok"], "detail": "" if v["ok"] else "the seal names an algorithm this version does not know" if not v["algorithm_known"] else "the grant is not the one sealed" if not v["hash_matches"] else "the giving key's signature does not verify"}
 
 
 def key_role_of(key_id: str, keys) -> str:
@@ -826,7 +829,7 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
         if not k:
             return False, f"key {s['key_id']} is not in keys.jsonl"
         v = verify_seal(payload, s, k["public_pem"], k.get("algorithm") or s["algorithm"])
-        return v["ok"], "" if v["ok"] else ("the payload's hash is not the sealed hash" if not v["hash_matches"] else "the signature does not verify with that key")
+        return v["ok"], "" if v["ok"] else ("the seal names an algorithm this version does not know" if not v["algorithm_known"] else "the payload's hash is not the sealed hash" if not v["hash_matches"] else "the signature does not verify with that key")
     good_handover = set()
     for k in keys.values():
         if not k.get("rotation"):
@@ -963,6 +966,7 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
             key_ok = False
         v = verify_seal(it.get("payload"), s, k["public_pem"], k.get("algorithm") or s["algorithm"]) if key_ok else None
         why = ("the key beside it is not the key that sealed it" if not key_ok else "" if v["ok"]
+               else "the seal names an algorithm this version does not know" if not v["algorithm_known"]
                else "the payload's hash is not the sealed hash" if not v["hash_matches"] else "the signature does not verify with that key")
         check(f"the buyer's intent {iid} is sealed by the buyer's key {k.get('key_id')}", bool(v and v["ok"]), why)
         c = check_intent(it.get("payload"))
@@ -1047,6 +1051,10 @@ def run_vectors(v: dict) -> dict:
         same(f"seal {s['name']}: signature (Ed25519 is deterministic)", made["signature"], s["seal"]["signature"])
         check(f"seal {s['name']}: verifies", verify_seal(s["payload"], s["seal"], keys[s["key"]])["ok"])
         check(f"seal {s['name']}: a changed payload fails", not verify_seal(s["tampered"], s["seal"], keys[s["key"]])["ok"])
+    for u in v.get("unknown_algorithms", []):
+        r = verify_seal(u["payload"], u["seal"], keys[u["key"]], u.get("registered_algorithm") or None)
+        check(f"unknown algorithm: {u['name']}: verifies only when it should", r["ok"] == u["verifies"], f"got {r['ok']}, want {u['verifies']}")
+        same(f"unknown algorithm: {u['name']}: algorithm known", r["algorithm_known"], u["algorithm_known"])
     for m in v["merkle"]:
         same(f"merkle {m['name']}: root", merkle_root(m["leaves"]), m["root"])
         for p in m["paths"]:

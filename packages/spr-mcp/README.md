@@ -47,8 +47,10 @@ Node.js 20 or later. The packages are ES modules: load them with `import`, not `
 | `record_settlement` | After paying: seal the record, matched to its intent |
 | `cancel_intent` | Withdraw an intent you will not pay |
 | `get_intent` | One intent: open, matched, expired or withdrawn |
+| `list_intents` | Your intents with their status; `status: "open"` finds the ones not yet paid or withdrawn. In pages |
 | `verify_record` | Check a record's seal |
-| `list_records` | The book's current records |
+| `list_records` | The book's current records, in pages of up to 1,000 (100 by default), by date or rail if you like |
+| `get_record` | One payment's sealed record in full, with every version's `record_id` |
 | `export_package` | A copy of the book with a sealed manifest, into a named folder under the export folder, for an auditor or a counterparty |
 | `export_xbrl_csv` | The book's payments as xBRL-CSV, in the concepts of the draft Machine Payment Profile for XBRL GL, into a named folder under the export folder |
 | `list_periods` | The closed periods and their sealed statements |
@@ -56,7 +58,7 @@ Node.js 20 or later. The packages are ES modules: load them with `import`, not `
 | `export_period` | One closed period, with its statement and the ones before it, into a named folder under the export folder |
 | `send_to_luca` | Send the book to Luca's hosted service (only when `LUCA_URL` and `LUCA_API_KEY` are set) |
 
-Check an export with `npx spr-verify <folder>`, with no Luca code.
+Check an export with `npx -y @luca-network/spr <folder>`, with no Luca code.
 
 ## Settings
 

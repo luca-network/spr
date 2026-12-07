@@ -2,7 +2,7 @@
 
 [![luca-network/spr MCP server](https://glama.ai/mcp/servers/luca-network/spr/badges/score.svg)](https://glama.ai/mcp/servers/luca-network/spr)
 
-Your AI agent pays for data, compute and services, and your finance team and auditor can't see what each payment was for. SPR records every payment your agent makes, before and after it pays, sealed with your company's own key on your own machine. Anyone can check the seals. No service has to be trusted, Luca's included.
+SPR is an open format for the record of each payment an AI agent makes: what the agent declared before it paid, what was paid and on which rail, and whether the payment stayed inside the declaration. Your agent pays for data, compute and services, and your finance team and auditor need to see what each payment was for. SPR records every payment, before and after it is made, sealed with your company's own key on your own machine. Anyone can check the seals. No service has to be trusted, Luca's included.
 
 ```
 npx -y @luca-network/spr-mcp
@@ -79,17 +79,37 @@ res.luca.record;   // sealed, matched to its intent, bound on chain
 ## Check anything without Luca
 
 ```
-npx spr-verify ./books-export --key company.pem    # a package, and whose it is
+npx -y @luca-network/spr ./books-export --key company.pem   # a package, and whose it is
+npx -y @luca-network/spr --vectors                          # the library against the test vectors
+```
+
+In Python, after `pip install spr-sdk`:
+
+```
 python -m spr ./books-export --key company.pem
-npx spr-verify --vectors                           # the library against the test vectors
 python -m spr --vectors                            # the Python SDK against the same vectors
 ```
+
+In a project that has `@luca-network/spr` installed, the command is `spr-verify` (`npx spr-verify`). Outside one, use the package name as above.
 
 `company.pem` is the company's public key, obtained from the company and never from the package (`book.publicKey()` gives it). Without `--key` the checkers show only that a package is consistent with the keys it carries, and say so.
 
 Security problems: see [`SECURITY.md`](SECURITY.md).
 
 An implementation in any language conforms when it gives the same answers as `packages/spr/vectors/vectors.json`.
+
+## What is checked, and what is enforced
+
+How firmly a payment is held to its intent depends on how the agent pays.
+
+| How the agent pays | Before payment | If the agent skips the check |
+|---|---|---|
+| MCP tools (`record_intent`, `check_payment`, `record_settlement`) | `check_payment` answers approve or decline; the agent is told not to pay on a decline | Nothing stops it, because the payment tool never asks the MCP server. The payment has no intent in the book |
+| `withLuca(fetch)` for x402 | Declared, checked and signed in one call; a decline throws before anything is signed | It cannot be skipped inside the call. The payer signs the intent's fingerprint as the payment's nonce, so the chain records which intent each payment was made under |
+| `guardMppFetch` for MPP, `guardAp2` for AP2 (`@luca-network/spr-sdk/precheck`) | The seller's challenge, or the closed mandate, is checked before the client builds a credential or signs; a decline throws | It cannot be skipped inside the call |
+| Hosted Luca | Luca reads the payment from the rail itself, and on Stripe Issuing can decline at authorization | A payment made with no intent still shows up, reported as an outflow with no intent |
+
+For many small payments, use a wrapper: it does the intent, the check and the record in code, with no extra tool calls or tokens.
 
 ## Local SPR and hosted Luca
 

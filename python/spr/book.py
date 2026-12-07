@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from . import format as L
 
-SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.3.3"}
+SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.3.4"}
 RECORD_SCHEMA = "luca.record/0.7"
 INTENT_SCHEMA = "luca.intent/0.1"
 CLOCK_SKEW = timedelta(minutes=2)
@@ -86,6 +86,34 @@ def _zone_for(name: str):
     except Exception as e:
         hint = " Windows has no time-zone database of its own: run pip install tzdata." if os.name == "nt" else ""
         raise ValueError(f"Unknown time zone {name!r}; use an IANA name such as 'America/Los_Angeles'.{hint}") from e
+
+
+INTENT_STATUSES = ("open", "matched", "expired", "withdrawn")
+PAGE_DEFAULT, PAGE_MAX = 100, 1000
+
+
+def _page_limit(n):
+    if n is None:
+        return PAGE_DEFAULT
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError("limit is a whole number of at least 1")
+    return min(n, PAGE_MAX)
+
+
+def _cursor_of(c):
+    if c is None or c == "":
+        return 0
+    m = re.fullmatch(r"o:(\d{1,9})", str(c))
+    if not m:
+        raise ValueError("cursor is the next_cursor of an earlier page")
+    return int(m.group(1))
+
+
+def _record_summary(r):
+    p = r["payload"]
+    return {"record_id": p["record_id"], "rail": p["rail"], "amount_minor": p["amount_minor"], "currency": p["currency"],
+            "settled_on": p["settled_on"], "counterparty": p.get("counterparty"), "intent_id": (p.get("intent") or {}).get("intent_id"),
+            "within_consent": (p.get("consent") or {}).get("within_consent"), "payload_sha256": r["seal"]["payload_sha256"]}
 
 
 def _payment_key(p):
@@ -918,10 +946,58 @@ class SprBook:
 
     def list_records(self, all: bool = False) -> list:
         self._refresh()
-        return [{"record_id": r["payload"]["record_id"], "rail": r["payload"]["rail"], "amount_minor": r["payload"]["amount_minor"],
-                 "currency": r["payload"]["currency"], "settled_on": r["payload"]["settled_on"], "counterparty": r["payload"].get("counterparty"),
-                 "intent_id": (r["payload"].get("intent") or {}).get("intent_id"), "within_consent": (r["payload"].get("consent") or {}).get("within_consent"),
-                 "payload_sha256": r["seal"]["payload_sha256"]} for r in (self.records if all else self._current())]
+        return [_record_summary(r) for r in (self.records if all else self._current())]
+
+    def page_records(self, limit=None, cursor=None, start_day=None, end_day=None, rail=None, all: bool = False) -> dict:
+        """One page of the book's payments, oldest first. The cursor is a position in the book, which only grows."""
+        self._refresh()
+        base = self.records if all else self._current()
+        n, i, out = _page_limit(limit), _cursor_of(cursor), []
+        lo = str(start_day)[:10] if start_day else None
+        hi = str(end_day)[:10] if end_day else None
+        while i < len(base) and len(out) < n:
+            p = base[i]["payload"]
+            day = str(p.get("settled_on") or "")[:10]
+            i += 1
+            if (lo and day < lo) or (hi and day > hi) or (rail and p.get("rail") != rail):
+                continue
+            out.append(_record_summary(base[i - 1]))
+        return {"records": out, "next_cursor": f"o:{i}" if i < len(base) else None}
+
+    def get_record(self, record_id: str) -> dict:
+        """One payment's record: the payload and seal, whether it is the current version, and every version's record_id."""
+        self._refresh()
+        r = next((x for x in self.records if x["payload"]["record_id"] == record_id), None)
+        if not r:
+            raise KeyError(f"No record {record_id} in this book")
+        key = _payment_key(r["payload"])
+        versions = [x for x in self.records if _payment_key(x["payload"]) == key]
+        return {"payload": r["payload"], "seal": r["seal"], "current": versions[-1] is r, "versions": [x["payload"]["record_id"] for x in versions]}
+
+    def list_intents(self, status=None, limit=None, cursor=None) -> dict:
+        """The book's intents, oldest first, with each one's status (open, matched, expired or withdrawn)."""
+        self._refresh()
+        if status is not None and status not in INTENT_STATUSES:
+            raise ValueError(f"status is one of {', '.join(INTENT_STATUSES)}")
+        paid = {}
+        for r in self._current():
+            iid = (r["payload"].get("intent") or {}).get("intent_id")
+            if iid:
+                paid.setdefault(iid, []).append(r["payload"]["record_id"])
+        rows, now = list(self.intents.values()), self._now()
+        n, i, out = _page_limit(limit), _cursor_of(cursor), []
+        while i < len(rows) and len(out) < n:
+            p = rows[i]["payload"]
+            seal = rows[i]["seal"]
+            i += 1
+            records = paid.get(p["intent_id"], [])
+            st = "withdrawn" if p["intent_id"] in self.cancellations else "matched" if records else "expired" if _parse(p["expires_at"]) < now else "open"
+            if status and st != status:
+                continue
+            out.append({"intent_id": p["intent_id"], "status": st, "purpose": p.get("purpose"), "counterparty": p.get("counterparty"), "payee": p.get("payee"),
+                        "max_amount_minor": p.get("max_amount_minor"), "currency": p.get("currency"), "declared_at": p.get("declared_at"),
+                        "expires_at": p.get("expires_at"), "records": records, "payload_sha256": seal["payload_sha256"]})
+        return {"intents": out, "next_cursor": f"o:{i}" if i < len(rows) else None}
 
     def public_key(self) -> dict:
         """The book's public key: what finance registers with Luca once, so the book can be sent (send_to_luca)."""
