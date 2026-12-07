@@ -14,10 +14,40 @@ export class PaymentDeclinedByLuca extends Error {
 
 const fromB64 = (s) => JSON.parse(Buffer.from(String(s).trim(), "base64url").toString("utf8"));
 
+// Auth-params of a "Payment" challenge, read in one pass (no regular expression that can backtrack on a long
+// header). A challenge longer than 16 KB is refused.
+const MAX_CHALLENGE = 16384;
+function authParams(header) {
+  const s = String(header).trim().replace(/^Payment\s+/i, "");
+  if (s.length > MAX_CHALLENGE) throw new Error("The Payment challenge is longer than 16 KB");
+  const out = {}, n = s.length;
+  const start = (c) => (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || c === "_";
+  const name = (c) => start(c) || (c >= "0" && c <= "9") || c === "-";
+  const space = (c) => c === " " || c === "\t";
+  let i = 0;
+  while (i < n) {
+    if (!start(s[i])) { i++; continue; }
+    const k0 = i++;
+    while (i < n && name(s[i])) i++;
+    const key = s.slice(k0, i).toLowerCase();
+    let j = i;
+    while (j < n && space(s[j])) j++;
+    if (s[j] !== "=") continue;
+    j++;
+    while (j < n && space(s[j])) j++;
+    if (s[j] !== '"') { i = j; continue; }
+    let v = "";
+    for (j++; j < n && s[j] !== '"'; j++) v += s[j] === "\\" && j + 1 < n ? s[++j] : s[j];
+    if (j >= n) break;
+    if (key !== "__proto__") out[key] = v;
+    i = j + 1;
+  }
+  return out;
+}
+
 // Payment id="…", method="…", request="<base64url JSON>" → { id, method, request: {…}, … }
 export function parseMppChallenge(header) {
-  const out = {};
-  for (const m of String(header).replace(/^Payment\s+/i, "").matchAll(/([a-zA-Z_][\w-]*)\s*=\s*"((?:[^"\\]|\\.)*)"/g)) out[m[1].toLowerCase()] = m[2].replace(/\\(.)/g, "$1");
+  const out = authParams(header);
   if (typeof out.request === "string") { try { out.request = fromB64(out.request); } catch { /* left as text */ } }
   return out;
 }
