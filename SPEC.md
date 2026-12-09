@@ -34,6 +34,8 @@ SHA-256, written as 64 lower-case hexadecimal characters. Text is hashed as UTF-
 
 **Keys.** A seal key is Ed25519. Its key ID is `ed25519:` followed by the first 16 hexadecimal characters of the SHA-256 of the base64 text of the public key's SubjectPublicKeyInfo (DER).
 
+The hash is taken over the base64 text: the DER is encoded in standard base64, with padding and no line breaks, and the SHA-256 is computed over those ASCII characters. A reader that hashes the DER bytes themselves gets a different ID. For the public key of the key whose Ed25519 seed is `01` repeated 32 times, the base64 text is `MCowBQYDK2VwAyEAiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=` and the key ID is `ed25519:58961a3f86039470`; hashing the DER bytes would give `fd110d301d2f077d`.
+
 **Algorithms.** A seal names one of two algorithms:
 
 - `ed25519`: the Ed25519 signature over the canonical JSON itself;
@@ -71,6 +73,8 @@ The public keys of a company are published as a list of `{ key_id, algorithm, pu
 | `reason` | optional: why |
 
 and the seal is made with the key named in `from`. A reader that trusts the earlier key MAY trust the new one on the strength of the handover. A handover is good only when its seal checks with the earlier key, `to` is the key ID of `to_public_pem`, and both match the key it is attached to. Records sealed with the earlier key stay checkable with its public key.
+
+**Proposed, open for comment.** RFC 0008 (`rfcs/0008-key-windows-and-time-anchors.md`) gives each published key a window (`not_before`, `retired_at`, and `revoked_at` with a `revocation_reason`) and each key an Ed25519 JWK, and fixes where the list lives: `/.well-known/spr-keys.json` on the company's own domain. A seal carries weight only when the time of what it sealed falls inside its key's window. A sealed object MAY travel with an `anchor`, an RFC 3161 time-stamp token over its payload hash, which proves a time only when its signature verifies under a time-stamp authority certificate the checker chooses. A seal under a revoked key carries weight only with such an anchor dated before `revoked_at`. Checkers from version 0.4.0 read these members and report seals that carry no weight. None of this is part of this draft until the RFC is decided.
 
 ## 4. Merkle trees
 
@@ -254,7 +258,7 @@ A **checker** conforms when it gives the answer each vector in `packages/spr/vec
 - which records and intents have their core fields;
 - key handovers, good and bad.
 
-The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open for comment (0002 and 0003). They are not part of conformance until those RFCs are decided. Run them with `--vectors --proposed`.
+The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open for comment (0002, 0003 and 0008). They are not part of conformance until those RFCs are decided. Run them with `--vectors --proposed`.
 
 Run them against this library with:
 

@@ -94,6 +94,12 @@ In a project that has `@luca-network/spr` installed, the command is `spr-verify`
 
 `company.pem` is the company's public key, obtained from the company and never from the package (`book.publicKey()` gives it). Without `--key` the checkers show only that a package is consistent with the keys it carries, and say so.
 
+A company can publish its keys at `https://<its domain>/.well-known/spr-keys.json` (`book.keysDocument()` builds the file), with when each key was in use. Check a package against that list, and against the time-stamp authority you trust for any anchors in it (proposed in [RFC 0008](rfcs/0008-key-windows-and-time-anchors.md)):
+
+```
+npx -y @luca-network/spr ./books-export --keys-document spr-keys.json --tsa-cert tsa.crt
+```
+
 Security problems: see [`SECURITY.md`](SECURITY.md).
 
 An implementation in any language conforms when it gives the same answers as `packages/spr/vectors/vectors.json`.

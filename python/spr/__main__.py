@@ -1,4 +1,4 @@
-"""python -m spr <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]... [--closing-key <public key file or key ID>]... [--consent] [--json]  |  python -m spr --vectors [--proposed] [<vectors.json>] [--json]
+"""python -m spr <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]... [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--consent] [--key-windows] [--json]  |  python -m spr --vectors [--proposed] [<vectors.json>] [--json]
 
 Without --key the result shows the package is consistent with the keys it carries: anyone can make a consistent
 package with a key of their own. With the company's public key (from the company, not from the package), every seal
@@ -11,19 +11,39 @@ Each period statement must be sealed by a key the company gave the closing role 
 (finance's public key, from finance), every statement must be sealed by that key.
 Exit code 0 when every check passes, 1 when a check fails, 2 when the command is wrong. With --consent, also 3 when the
 package is intact but a payment breaks a consent rule, an outflow has no intent, or a period was not closed by a closing
-key; without it these are listed and counted, and the code stays 0, since a book may truthfully hold them."""
+key. Keys may carry a window (RFC 0008, proposed): a seal whose payload's time falls outside its key's window carries no
+weight and is listed; an RFC 3161 anchor proves a time only under a time-stamp authority certificate you give with
+--tsa-cert. --keys-document takes the company's published key list (/.well-known/spr-keys.json, from its own domain):
+its windows replace the package's own, and its keys are the expected keys unless --key is given. With --key-windows, also 3 when a seal carries no weight. Without these flags the findings are listed and
+counted, and the code stays 0, since a book may truthfully hold them."""
 import json
 import os
 import re
 import sys
 
 from . import run_vectors, verify_folder
-from .format import RULES_NEEDING_AN_INTENT, consent_summary, period_summary
+from .format import _certificate
+from .format import RULES_NEEDING_AN_INTENT, consent_summary, key_window_summary, period_summary
 
 args = sys.argv[1:]
 as_json = "--json" in args
-keys, buyers, closers, rest, i = [], [], [], [], 0
+keys, buyers, closers, tsa_files, rest, i = [], [], [], [], [], 0
+doc_file = None
 while i < len(args):
+    if args[i] == "--keys-document":
+        if i + 1 >= len(args):
+            print("--keys-document needs a file")
+            sys.exit(2)
+        doc_file = args[i + 1]
+        i += 2
+        continue
+    if args[i] == "--tsa-cert":
+        if i + 1 >= len(args):
+            print("--tsa-cert needs a certificate file")
+            sys.exit(2)
+        tsa_files.append(args[i + 1])
+        i += 2
+        continue
     if args[i] in ("--key", "--buyer-key", "--closing-key"):
         if i + 1 >= len(args):
             print(f"{args[i]} needs a public key file or a key ID")
@@ -54,7 +74,23 @@ else:
                 with open(k, encoding="utf-8") as f:
                     got.append(f.read())
         return got
-    out = verify_folder(rest[0], load(keys), load(buyers), load(closers))
+    tsa_certs = []
+    for f in tsa_files:
+        try:
+            with open(f, "rb") as fh:
+                tsa_certs.append(_certificate(fh.read()))
+        except Exception as e:
+            print(f"--tsa-cert: {e}")
+            sys.exit(2)
+    keys_document = None
+    if doc_file:
+        try:
+            with open(doc_file, encoding="utf-8") as fh:
+                keys_document = json.load(fh)
+        except Exception as e:
+            print(f"--keys-document: {e}")
+            sys.exit(2)
+    out = verify_folder(rest[0], load(keys), load(buyers), load(closers), tsa_certs, keys_document)
 if as_json:
     print(json.dumps(out, indent=2))
 else:
@@ -88,6 +124,16 @@ else:
             print("\n  Period statements (RFC 0003, proposed)")
         for x in pf:
             print(f"  NOT CLOSED BY A CLOSING KEY  {x['from']} to {x['to']} (rule P7)\n        {x['detail']}")
+        kw = out.get("key_windows") or {"findings": [], "anchors": []}
+        if kw["findings"] or kw["anchors"]:
+            print("\n  Key windows and anchors (RFC 0008, proposed)")
+        for x in kw["anchors"]:
+            print(f"  ANCHOR     {x['what']}: {x['anchor']}" + (f" {x['anchor_time']}" if x.get("anchor_time") else "") + (f"\n        {x['detail']}" if x.get("detail") else ""))
+        for x in kw["findings"]:
+            print(f"  NO WEIGHT  {x['what']}, sealed by key {x['key_id']}\n        {x['detail']}")
+        ks = key_window_summary(kw, "--key-windows" in args)
+        if ks:
+            print(ks)
         print(consent_summary(consent, "--consent" in args))
         ps = period_summary(out.get("periods"), "--consent" in args)
         if ps:
@@ -96,4 +142,5 @@ else:
 # not closed by a closing key.
 c = out.get("consent") or {}
 findings = len(c.get("violations") or []) + len(c.get("no_intent") or []) + len((out.get("periods") or {}).get("findings") or [])
-sys.exit(1 if out["failed"] else 3 if "--consent" in args and findings else 0)
+weightless = len((out.get("key_windows") or {}).get("findings") or [])
+sys.exit(1 if out["failed"] else 3 if ("--consent" in args and findings) or ("--key-windows" in args and weightless) else 0)

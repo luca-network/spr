@@ -371,6 +371,318 @@ _CLAIMED = {"declared_before_payment": "C1", "before_intent_expiry": "C2", "not_
 _HEX0X = re.compile(r"0x[0-9a-f]+", re.I)
 
 
+# ---- 3.1 key windows and time anchors (RFC 0008, proposed) ---------------------------------------------
+# A key in the published list may say when it could seal: not_before, retired_at and revoked_at with a
+# revocation_reason. A seal carries weight only when the time of what it sealed falls inside its key's window. A
+# payload may travel with an RFC 3161 anchor over its payload hash; it proves a time only when the token's signature
+# verifies under a time-stamp authority certificate the checker chooses. A seal under a revoked key carries weight
+# only with such an anchor, dated before revoked_at.
+_ABSENT = object()
+KEY_REVOCATION_REASONS = ("key_compromise", "superseded", "cessation_of_operation", "unspecified")
+ANCHOR_OUTCOMES = ("absent", "binding_failed", "tsa_not_checked", "tsa_invalid", "verified")
+PAYLOAD_TIME_MEMBERS = {"luca.intent": "declared_at", "luca.record": "occurred_at", "luca.intent-cancellation": "cancelled_at",
+                        "luca.payment-check": "checked_at", "luca.local-package": "generated_at", "luca.dispute-pack": "generated_at",
+                        "luca.period": "closed_at", "luca.key-rotation": "at", "luca.key-role": "at"}
+KEYS_DOCUMENT_SCHEMA = "luca.keys/0.1"
+KEY_WINDOW_MEMBERS = ("not_before", "retired_at", "revoked_at", "revocation_reason")
+_KEY_ROW_MEMBERS = ("key_id", "algorithm", "public_pem", "not_before", "retired_at", "revoked_at", "revocation_reason", "rotation", "delegation")
+
+
+def payload_time_of(payload) -> Optional[str]:
+    family = str((payload or {}).get("schema") or "").split("/")[0] if isinstance(payload, dict) else ""
+    member = PAYLOAD_TIME_MEMBERS.get(family)
+    v = payload.get(member) if member else None
+    return v if isinstance(v, str) and _INSTANT.match(v) else None
+
+
+def key_jwk_of(key) -> dict:
+    raw = _public(key).public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return {"kty": "OKP", "crv": "Ed25519", "x": _b64u(raw)}
+
+
+def check_key_window(row: dict) -> dict:
+    problems = []
+    def when(m):
+        v = row.get(m)
+        if v is None:
+            return None
+        if not isinstance(v, str) or not _INSTANT.match(v):
+            problems.append(f"{m} is an ISO 8601 instant with its offset")
+            return None
+        return _ms(v)
+    nb, ret, rev = when("not_before"), when("retired_at"), when("revoked_at")
+    if nb is not None and ret is not None and ret <= nb:
+        problems.append("retired_at is after not_before")
+    if nb is not None and rev is not None and rev <= nb:
+        problems.append("revoked_at is after not_before")
+    if row.get("revoked_at") is not None and row.get("revocation_reason") not in KEY_REVOCATION_REASONS:
+        problems.append(f"revocation_reason is one of {', '.join(KEY_REVOCATION_REASONS)}")
+    if row.get("revoked_at") is None and row.get("revocation_reason") is not None:
+        problems.append("revocation_reason is given only with revoked_at")
+    if "jwk" in row:
+        try:
+            x = key_jwk_of(row.get("public_pem"))["x"]
+        except Exception:
+            x = None
+        j = row.get("jwk")
+        if not isinstance(j, dict) or j.get("kty") != "OKP" or j.get("crv") != "Ed25519" or j.get("x") != x:
+            problems.append("jwk is the same public key, as an Ed25519 JWK")
+    return {"ok": not problems, "problems": problems}
+
+
+def has_key_window(k) -> bool:
+    return bool(k and (k.get("not_before") or k.get("retired_at") or k.get("revoked_at")))
+
+
+def build_keys_document(entity: str, keys: list) -> dict:
+    """The document a company publishes at https://<its domain>/.well-known/spr-keys.json."""
+    out = []
+    for k in keys:
+        row = {m: k[m] for m in _KEY_ROW_MEMBERS if k.get(m) is not None}
+        row["algorithm"] = row.get("algorithm") or "ed25519"
+        row["jwk"] = key_jwk_of(k["public_pem"])
+        out.append(row)
+    return {"schema": KEYS_DOCUMENT_SCHEMA, "entity": entity, "keys": out}
+
+
+def check_keys_document(doc) -> dict:
+    if not isinstance(doc, dict) or not isinstance(doc.get("keys"), list):
+        return {"ok": False, "problems": ["a keys document is an object with a keys list"]}
+    problems = []
+    if "schema" in doc and doc["schema"] != KEYS_DOCUMENT_SCHEMA:
+        problems.append(f"schema is {KEYS_DOCUMENT_SCHEMA}")
+    if not isinstance(doc.get("entity"), str) or not doc["entity"]:
+        problems.append("entity names the company")
+    seen = set()
+    for i, k in enumerate(doc["keys"]):
+        try:
+            id_ok = key_id_for(k["public_pem"]) == k.get("key_id")
+        except Exception:
+            id_ok = False
+        if not id_ok:
+            problems.append(f"keys[{i}]: key_id is the key ID of public_pem")
+        if k.get("key_id") in seen:
+            problems.append(f"keys[{i}]: key {k.get('key_id')} is listed twice")
+        seen.add(k.get("key_id"))
+        problems += [f"keys[{i}]: {m}" for m in check_key_window(k)["problems"]]
+    return {"ok": not problems, "problems": problems}
+
+
+class _Der:
+    __slots__ = ("tag", "content", "raw", "end")
+
+    def __init__(self, buf: bytes, off: int = 0):
+        if off + 2 > len(buf):
+            raise ValueError("truncated")
+        tag, n, head = buf[off], buf[off + 1], 2
+        if n & 0x80:
+            k = n & 0x7F
+            if k < 1 or k > 4 or off + 2 + k > len(buf):
+                raise ValueError("bad length")
+            n = int.from_bytes(buf[off + 2:off + 2 + k], "big")
+            head = 2 + k
+        if off + head + n > len(buf):
+            raise ValueError("truncated")
+        self.tag, self.content, self.raw, self.end = tag, buf[off + head:off + head + n], buf[off:off + head + n], off + head + n
+
+    def kids(self) -> list:
+        out, o = [], 0
+        while o < len(self.content):
+            c = _Der(self.content, o)
+            out.append(c)
+            o = c.end
+        return out
+
+    def oid(self) -> str:
+        if self.tag != 0x06:
+            raise ValueError("not an OID")
+        b = self.content
+        first = min(2, b[0] // 40)
+        a, v = [first, b[0] - 40 * first], 0
+        for x in b[1:]:
+            v = v * 128 + (x & 0x7F)
+            if not x & 0x80:
+                a.append(v)
+                v = 0
+        return ".".join(map(str, a))
+
+
+_OID = {"sha1": "1.3.14.3.2.26", "sha256": "2.16.840.1.101.3.4.2.1", "sha384": "2.16.840.1.101.3.4.2.2", "sha512": "2.16.840.1.101.3.4.2.3",
+        "signedData": "1.2.840.113549.1.7.2", "tstInfo": "1.2.840.113549.1.9.16.1.4", "contentType": "1.2.840.113549.1.9.3",
+        "messageDigest": "1.2.840.113549.1.9.4", "signingCert": "1.2.840.113549.1.9.16.2.12", "signingCertV2": "1.2.840.113549.1.9.16.2.47",
+        "timeStamping": "1.3.6.1.5.5.7.3.8", "ecdsaSha256": "1.2.840.10045.4.3.2", "ecdsaSha384": "1.2.840.10045.4.3.3",
+        "ecdsaSha512": "1.2.840.10045.4.3.4", "ecPublicKey": "1.2.840.10045.2.1", "rsa": "1.2.840.113549.1.1.1",
+        "rsaSha256": "1.2.840.113549.1.1.11", "rsaSha384": "1.2.840.113549.1.1.12", "rsaSha512": "1.2.840.113549.1.1.13", "ed25519": "1.3.101.112"}
+_HASH_OF = {_OID["sha1"]: "sha1", _OID["sha256"]: "sha256", _OID["sha384"]: "sha384", _OID["sha512"]: "sha512"}
+
+
+def _generalized_time(s: str) -> str:
+    m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\.\d+)?Z", s)
+    if not m:
+        raise ValueError("genTime is not a UTC GeneralizedTime")
+    return f"{m[1]}-{m[2]}-{m[3]}T{m[4]}:{m[5]}:{m[6]}{m[7] or ''}Z"
+
+
+def _certificate(c):
+    from cryptography import x509
+    if isinstance(c, x509.Certificate):
+        return c
+    data = c.encode() if isinstance(c, str) else bytes(c)
+    return x509.load_pem_x509_certificate(data) if data.lstrip().startswith(b"-----") else x509.load_der_x509_certificate(data)
+
+
+def check_time_anchor(anchor, payload_hash: Optional[str], tsa_certs: Optional[list] = None) -> dict:
+    """An anchor ({type: "rfc3161", hash_algorithm: "sha256", hashed: "payload_sha256", token_der_base64}) checked against
+    the payload hash it should bind and, with certificates the checker chose, the time-stamp authority's signature."""
+    if not anchor:
+        return {"anchor": "absent"}
+    try:
+        if anchor.get("type") != "rfc3161" or anchor.get("hash_algorithm", "sha256") != "sha256" or anchor.get("hashed", "payload_sha256") != "payload_sha256":
+            return {"anchor": "binding_failed", "detail": "the anchor is not an RFC 3161 token over the SHA-256 payload hash"}
+        ci = _Der(base64.b64decode(str(anchor.get("token_der_base64") or ""))).kids()
+        if ci[0].oid() != _OID["signedData"]:
+            return {"anchor": "binding_failed", "detail": "the token is not CMS SignedData"}
+        sd = ci[1].kids()[0].kids()
+        encap = sd[2].kids()
+        if encap[0].oid() != _OID["tstInfo"]:
+            return {"anchor": "binding_failed", "detail": "the token does not hold a TSTInfo"}
+        tst_der = encap[1].kids()[0].content
+        tst = _Der(tst_der).kids()
+        alg, hashed = tst[2].kids()
+        anchor_time = _generalized_time(tst[4].content.decode("latin-1"))
+        if alg.kids()[0].oid() != _OID["sha256"] or hashed.content.hex() != payload_hash:
+            return {"anchor": "binding_failed", "anchor_time": anchor_time, "detail": "the token's message imprint is not this payload's hash"}
+        infos = sd[-1].kids()
+        if len(infos) != 1:
+            return {"anchor": "tsa_invalid", "anchor_time": anchor_time, "detail": "the token has more than one signer"}
+        si = infos[0].kids()
+        digest_alg = _HASH_OF.get(si[2].kids()[0].oid())
+        signed_attrs = si[3]
+        if signed_attrs.tag != 0xA0:
+            return {"anchor": "tsa_invalid", "anchor_time": anchor_time, "detail": "the token's signer has no signed attributes"}
+        sig_alg = si[4].kids()[0].oid()
+    except Exception as e:
+        return {"anchor": "binding_failed", "detail": f"the token cannot be read: {e}"}
+    if not tsa_certs:
+        return {"anchor": "tsa_not_checked", "anchor_time": anchor_time}
+    try:
+        attrs = {}
+        for a in signed_attrs.kids():
+            t, v = a.kids()
+            attrs[t.oid()] = v.kids()[0]
+    except Exception:
+        return {"anchor": "tsa_invalid", "anchor_time": anchor_time, "detail": "the signed attributes cannot be read"}
+    for_sig = b"\x31" + signed_attrs.raw[1:]
+    detail = "no certificate you gave verifies the token's signature"
+    from cryptography import x509
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    from datetime import datetime, timezone
+    for given in tsa_certs:
+        try:
+            cert = _certificate(given)
+        except Exception:
+            detail = "a certificate you gave cannot be read"
+            continue
+        try:
+            if not digest_alg or digest_alg == "sha1":
+                detail = "the signer's digest algorithm is not SHA-2"
+                continue
+            ct, md = attrs.get(_OID["contentType"]), attrs.get(_OID["messageDigest"])
+            if not ct or ct.oid() != _OID["tstInfo"]:
+                detail = "the signed content type is not TSTInfo"
+                continue
+            if not md or md.content.hex() != hashlib.new(digest_alg, tst_der).hexdigest():
+                detail = "the signed message digest is not the TSTInfo's"
+                continue
+            raw = cert.public_bytes(serialization.Encoding.DER)
+            named = None
+            if _OID["signingCertV2"] in attrs:
+                i = attrs[_OID["signingCertV2"]].kids()[0].kids()[0].kids()
+                h = _HASH_OF.get(i[0].kids()[0].oid()) if i[0].tag == 0x30 else "sha256"
+                named = (h, (i[1] if i[0].tag == 0x30 else i[0]).content.hex())
+            elif _OID["signingCert"] in attrs:
+                named = ("sha1", attrs[_OID["signingCert"]].kids()[0].kids()[0].kids()[0].content.hex())
+            if not named or not named[0] or named[1] != hashlib.new(named[0], raw).hexdigest():
+                detail = "the token names another certificate"
+                continue
+            hash_for = {_OID["ecdsaSha256"]: "sha256", _OID["ecdsaSha384"]: "sha384", _OID["ecdsaSha512"]: "sha512", _OID["rsaSha256"]: "sha256",
+                        _OID["rsaSha384"]: "sha384", _OID["rsaSha512"]: "sha512", _OID["rsa"]: digest_alg, _OID["ecPublicKey"]: digest_alg, _OID["ed25519"]: None}
+            if sig_alg not in hash_for:
+                detail = "the token's signature algorithm is not one this version knows"
+                continue
+            pub, h = cert.public_key(), hash_for[sig_alg]
+            hcls = {"sha256": hashes.SHA256, "sha384": hashes.SHA384, "sha512": hashes.SHA512}.get(h) if h else None
+            try:
+                if isinstance(pub, ed25519.Ed25519PublicKey) and h is None:
+                    pub.verify(si[5].content, for_sig)
+                elif isinstance(pub, ec.EllipticCurvePublicKey) and hcls:
+                    pub.verify(si[5].content, for_sig, ec.ECDSA(hcls()))
+                elif isinstance(pub, rsa.RSAPublicKey) and hcls:
+                    pub.verify(si[5].content, for_sig, padding.PKCS1v15(), hcls())
+                else:
+                    raise InvalidSignature()
+            except InvalidSignature:
+                detail = "the signature does not verify under the certificate"
+                continue
+            try:
+                eku = cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
+                eku_ok = any(u.dotted_string == _OID["timeStamping"] for u in eku)
+            except x509.ExtensionNotFound:
+                eku_ok = False
+            if not eku_ok:
+                detail = "the certificate is not for time stamping"
+                continue
+            t = _ms(anchor_time) / 1000
+            nb = cert.not_valid_before_utc.timestamp() if hasattr(cert, "not_valid_before_utc") else cert.not_valid_before.replace(tzinfo=timezone.utc).timestamp()
+            na = cert.not_valid_after_utc.timestamp() if hasattr(cert, "not_valid_after_utc") else cert.not_valid_after.replace(tzinfo=timezone.utc).timestamp()
+            if not (nb <= t <= na):
+                detail = "the certificate was not valid at the anchored time"
+                continue
+            return {"anchor": "verified", "anchor_time": anchor_time, "tsa_cert_sha256": hashlib.sha256(raw).hexdigest()}
+        except Exception as e:
+            detail = f"the token does not verify: {e}"
+    return {"anchor": "tsa_invalid", "anchor_time": anchor_time, "detail": detail}
+
+
+def _utc_iso(ms: float) -> str:
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def seal_weight(key: dict, time: Optional[str] = None, anchor: Optional[dict] = None, retired_by: Optional[str] = None) -> dict:
+    """Whether a good seal carries weight for the time of what it sealed (see seal_weight in the JavaScript library)."""
+    anchor = anchor or {"anchor": "absent"}
+    frm = _ms(key.get("not_before")) if key.get("not_before") else float("-inf")
+    ends = [_ms(x) for x in (key.get("retired_at"), retired_by) if x]
+    until = min(ends) if ends else float("inf")
+    verified = anchor.get("anchor") == "verified"
+    kid = key.get("key_id")
+    if key.get("revoked_at"):
+        if not verified:
+            return {"weight": False, "basis": "none", "time": time, "detail": f"key {kid} was revoked on {key['revoked_at']} ({key.get('revocation_reason')}); without an anchor verified under a time-stamp authority you trust, nothing proves the seal was made before then"}
+        t, rev = _ms(anchor["anchor_time"]), _ms(key["revoked_at"])
+        ok = frm <= t < rev and t < until
+        return {"weight": ok, "basis": "anchor", "time": anchor["anchor_time"],
+                "detail": "" if ok else f"the anchor dates the payload {anchor['anchor_time']}, after key {kid} was revoked on {key['revoked_at']}" if t >= rev else f"the anchored time {anchor['anchor_time']} is outside key {kid}'s window"}
+    at = anchor["anchor_time"] if verified else time
+    if not at:
+        return {"weight": False, "basis": "none", "time": None, "detail": "the payload states no time, and no verified anchor gives one"}
+    t = _ms(at)
+    ok = frm <= t < until
+    return {"weight": ok, "basis": "anchor" if verified else "payload_time", "time": at,
+            "detail": "" if ok else f"{at} is before key {kid}'s not_before {key.get('not_before')}" if t < frm else f"{at} is after key {kid} was retired ({_utc_iso(until)})"}
+
+
+def key_window_summary(kw: Optional[dict], strict: bool = False) -> Optional[str]:
+    if not kw or (not kw["findings"] and not kw["anchors"]):
+        return None
+    n, verified = len(kw["findings"]), sum(1 for a in kw["anchors"] if a["anchor"] == "verified")
+    na = len(kw["anchors"])
+    part = f", {na} anchor{'' if na == 1 else 's'} ({verified} verified{'' if kw.get('tsa_certs') else '; no --tsa-cert given, so none can be'})" if na else ""
+    tail = " Add --key-windows to exit with 3 on these." if n and not strict else ""
+    return f"Key windows (RFC 0008, proposed): {n} seal{'' if n == 1 else 's'} with no weight{part}.{tail}"
+
+
 def payee_key(v) -> Optional[str]:
     """One payee, however it is written: wallet addresses, domains and email addresses do not depend on case."""
     if v is None or v == "":
@@ -793,7 +1105,7 @@ def check_record_set(payloads: list) -> dict:
 
 
 def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Optional[list] = None, buyer_keys: Optional[list] = None,
-                   closing_keys: Optional[list] = None) -> dict:
+                   closing_keys: Optional[list] = None, tsa_certs: Optional[list] = None, keys_document: Optional[dict] = None) -> dict:
     """Every check of a package (section 8). Without expected_keys the result shows the package is consistent with the
     keys it carries (trust "consistency-only"). With the company's public keys or key IDs, every seal must be by one
     of them or by a key one of them handed over to (trust "expected-key"); any other signer fails."""
@@ -820,6 +1132,21 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
     elif holds_key:
         check("the package holds no private key", False, "key.pem is a private key and must never be shared")
     keys = {k["key_id"]: k for k in jsonl("keys.jsonl")}
+    # The company's published keys document (RFC 0008), fetched from its own domain: its windows replace the package's own.
+    if keys_document is not None:
+        c = check_keys_document(keys_document)
+        check("the keys document you gave is well formed (RFC 0008)", c["ok"], "; ".join(c["problems"]))
+        for d in keys_document.get("keys") or [] if isinstance(keys_document, dict) else []:
+            k = keys.get((d or {}).get("key_id"))
+            if not k:
+                continue
+            merged = dict(k)
+            for m in KEY_WINDOW_MEMBERS:
+                if d.get(m) is None:
+                    merged.pop(m, None)
+                else:
+                    merged[m] = d[m]
+            keys[k["key_id"]] = merged
     signers = []
     def seal_ok(payload, seal):
         s = normalize_seal(seal or {})
@@ -987,6 +1314,51 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
         check(f"every buyer's intent is sealed by an expected buyer key {' or '.join(expected_buyer)}", all(k in expected_buyer for k in buyer_signers),
               ", ".join(k for k in buyer_signers if k not in expected_buyer))
 
+    # RFC 0008 (proposed): key windows and time anchors, as in the JavaScript library.
+    tsa_certs = list(tsa_certs or [])
+    retired_by = {}
+    for kid in good_handover:
+        h = keys[kid]["rotation"]["payload"]
+        was = retired_by.get(h.get("from"))
+        if isinstance(h.get("at"), str) and (not was or _ms(h["at"]) < _ms(was)):
+            retired_by[h["from"]] = h["at"]
+    for k in keys.values():
+        if not has_key_window(k) and "revocation_reason" not in k and "jwk" not in k:
+            continue
+        c = check_key_window(k)
+        check(f"key {k['key_id']}: its window and JWK are well formed (RFC 0008)", c["ok"], "; ".join(c["problems"]))
+    dbw = get("dispute.json")
+    dispute_sealed = json.loads(dbw.decode("utf-8")) if dbw else None
+    def item(what, row, payload_key="payload"):
+        return {"what": what, "payload": row.get(payload_key), "seal": row.get("seal"), "anchor": row.get("anchor", _ABSENT)}
+    sealed_items = ([item(f"intent {(i.get('payload') or {}).get('intent_id')}", i) for i in intents]
+                    + [item(f"withdrawal of intent {(w.get('payload') or {}).get('intent_id')}", w) for w in jsonl("cancellations.jsonl")]
+                    + [item(f"pre-payment check {(c.get('payload') or {}).get('id')}", c) for c in jsonl("checks.jsonl")]
+                    + [item(f"record {(r.get('payload') or {}).get('record_id')}", r) for r in records]
+                    + [item(f"the statement for {(e.get('payload') or {}).get('from')} to {(e.get('payload') or {}).get('to')}", e) for e in statements]
+                    + ([item(f"the statement for {(current.get('period') or {}).get('from')} to {(current.get('period') or {}).get('to')}", current, "period")] if current else [])
+                    + ([item("the manifest", manifest_row, "package")] if manifest_row and manifest_row.get("seal") else [])
+                    + ([item("dispute.json", dispute_sealed, "dispute")] if dispute_sealed and dispute_sealed.get("seal") else []))
+    window_findings, anchors = [], []
+    for it in sealed_items:
+        sn = normalize_seal(it["seal"] or {})
+        k = keys.get(sn.get("key_id"))
+        a = {"anchor": "absent"}
+        if it["anchor"] is not _ABSENT:
+            try:
+                h = payload_sha256(it["payload"] or {})
+            except Exception:
+                h = None
+            a = check_time_anchor(it["anchor"], h, tsa_certs)
+            anchors.append({"what": it["what"], "key_id": sn.get("key_id"), **a})
+            if a["anchor"] == "binding_failed":
+                check(f"{it['what']}: its anchor is a time-stamp token over its payload hash (RFC 0008)", False, a.get("detail", ""))
+        if not k or (not has_key_window(k) and k["key_id"] not in retired_by):
+            continue
+        w = seal_weight(k, payload_time_of(it["payload"]), a, retired_by.get(k["key_id"]))
+        if not w["weight"]:
+            window_findings.append({"what": it["what"], "key_id": k["key_id"], "basis": w["basis"], "time": w["time"], "anchor": a["anchor"], "detail": w["detail"]})
+
     # A dispute package: its sealed statement names records in the package, and its summary is the text it hashed.
     db = get("dispute.json")
     if db:
@@ -999,7 +1371,10 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
         summary = get("summary.txt")
         check("summary.txt is the summary dispute.json was sealed with", bool(summary) and sha256_hex(summary) == (d.get("dispute") or {}).get("summary_sha256"),
               "its SHA-256 differs" if summary else "missing")
-    expected = [k if isinstance(k, str) and _KEY_ID.fullmatch(k) else key_id_for(k) for k in (expected_keys or [])]
+    given = list(expected_keys or [])
+    if not given and isinstance(keys_document, dict) and isinstance(keys_document.get("keys"), list):
+        given = [k.get("key_id") for k in keys_document["keys"] if isinstance(k, dict) and isinstance(k.get("key_id"), str) and _KEY_ID.fullmatch(k["key_id"])]
+    expected = [k if isinstance(k, str) and _KEY_ID.fullmatch(k) else key_id_for(k) for k in given]
     trust = "consistency-only"
     if expected:
         trusted, grew = set(expected), True
@@ -1020,7 +1395,8 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
     return {"kind": kind, "ok": failed == 0, "trust": trust, "signers": signers, "expected_keys": expected, "buyer_signers": buyer_signers,
             "passed": len(results) - failed, "failed": failed, "results": results,
             "consent": {"ok": not consent["violations"], "violations": consent["violations"], "unverified": consent["unverified"], "no_intent": consent["no_intent"]},
-            "periods": {"statements": sum(1 for x in all_statements if payload_sha256(x.get("payload") or {}) not in replaced_all), "findings": closing["findings"]}}
+            "periods": {"statements": sum(1 for x in all_statements if payload_sha256(x.get("payload") or {}) not in replaced_all), "findings": closing["findings"]},
+            "key_windows": {"findings": window_findings, "anchors": anchors, "tsa_certs": len(tsa_certs)}}
 
 
 # ---- the vectors -----------------------------------------------------------------------------------------
@@ -1105,5 +1481,19 @@ def run_vectors(v: dict) -> dict:
         got = check_closing(c["keys"], c["statements"], c["records"], c.get("others", []))
         same(f"closing: {c['name']}: periods not closed by a closing key", " ".join(sorted(f"{x['from']}..{x['to']}" for x in got["findings"])), " ".join(sorted(c["findings"])))
         same(f"closing: {c['name']}: sealed by a closing key, other than a statement", " ".join(sorted(x["what"] for x in got["misused"])), " ".join(sorted(c["misused"])))
+    # RFC 0008 (proposed): key windows and time anchors.
+    for k in v.get("key_window_rows", []):
+        c = check_key_window(k["row"])
+        check(f"key window row: {k['name']}", c["ok"] == k["ok"], "; ".join(c["problems"]) or "it passed")
+    for c in v.get("key_window_cases", []):
+        key = v["key_window_keys"][c["key"]]
+        sv = verify_seal(c["sealed"]["payload"], c["sealed"]["seal"], key["public_pem"], key.get("algorithm"))
+        check(f"key window: {c['name']}: the seal is good", sv["ok"])
+        a = check_time_anchor(c["sealed"].get("anchor"), payload_sha256(c["sealed"]["payload"]), [v["tsa_certs"][c["tsa_cert"]]] if c.get("tsa_cert") else [])
+        same(f"key window: {c['name']}: anchor", a["anchor"], c["anchor"])
+        same(f"key window: {c['name']}: anchored time", a.get("anchor_time"), c["anchor_time"])
+        w = seal_weight(key, payload_time_of(c["sealed"]["payload"]), a)
+        same(f"key window: {c['name']}: carries weight", w["weight"], c["weight"])
+        same(f"key window: {c['name']}: on what", w["basis"], c["basis"])
     failed = sum(1 for r in results if not r["ok"])
     return {"spec": v.get("spec"), "passed": len(results) - failed, "failed": failed, "results": results}

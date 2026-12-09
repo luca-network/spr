@@ -7,7 +7,7 @@
 // Luca's own service seals with this library, so do the SPR SDKs, and the test vectors in
 // vectors/vectors.json are produced and checked with it. Another implementation conforms when it gives
 // the same answers on those vectors.
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign, verify, X509Certificate } from "node:crypto";
 
 export const SPEC_VERSION = "spr/draft-1";
 
@@ -284,6 +284,204 @@ export function keyRoleOf(keyId, keys) {
   const k = map.get(keyId);
   return k?.delegation && checkKeyRole(k, map).ok ? k.delegation.payload.role : "records";
 }
+
+// ---- 3.1 key windows and time anchors (RFC 0008, proposed) ---------------------------------------------
+// A key in the published list may say when it could seal: not_before, retired_at (replaced in the ordinary way) and
+// revoked_at with a revocation_reason (taken out of use early, usually because it was compromised). A seal carries
+// weight only when the time of what it sealed falls inside its key's window.
+//
+// The payload's own time is written by whoever holds the key, so after a compromise it proves nothing. A payload may
+// travel with an anchor: an RFC 3161 time-stamp token over its payload hash. The anchor proves a time only when the
+// token's signature verifies under a time-stamp authority certificate the checker chooses; a token that merely binds
+// the hash can be made by anyone. A seal under a revoked key carries weight only with such an anchor, dated before
+// revoked_at.
+export const KEY_REVOCATION_REASONS = ["key_compromise", "superseded", "cessation_of_operation", "unspecified"];
+export const ANCHOR_OUTCOMES = ["absent", "binding_failed", "tsa_not_checked", "tsa_invalid", "verified"];
+
+// The time each kind of sealed payload states for itself, by schema.
+export const PAYLOAD_TIME_MEMBERS = { "luca.intent": "declared_at", "luca.record": "occurred_at", "luca.intent-cancellation": "cancelled_at",
+  "luca.payment-check": "checked_at", "luca.local-package": "generated_at", "luca.dispute-pack": "generated_at", "luca.period": "closed_at",
+  "luca.key-rotation": "at", "luca.key-role": "at" };
+export function payloadTimeOf(payload) {
+  const family = String(payload?.schema ?? "").split("/")[0];
+  const member = PAYLOAD_TIME_MEMBERS[family];
+  const v = member ? payload[member] : undefined;
+  return typeof v === "string" && INSTANT.test(v) ? v : null;
+}
+
+// The public key as an Ed25519 JWK (RFC 8037), the form a key list also gives each key in.
+export const keyJwkOf = (key) => { const j = asPublic(key).export({ format: "jwk" }); return { kty: j.kty, crv: j.crv, x: j.x }; };
+
+// The window members of one key row, and its JWK where given. Problems only; a row with none of them is fine.
+export function checkKeyWindow(row) {
+  const problems = [];
+  const when = (m) => {
+    if (row[m] === undefined || row[m] === null) return null;
+    if (typeof row[m] !== "string" || !INSTANT.test(row[m])) { problems.push(`${m} is an ISO 8601 instant with its offset`); return null; }
+    return Date.parse(row[m]);
+  };
+  const nb = when("not_before"), ret = when("retired_at"), rev = when("revoked_at");
+  if (nb !== null && ret !== null && ret <= nb) problems.push("retired_at is after not_before");
+  if (nb !== null && rev !== null && rev <= nb) problems.push("revoked_at is after not_before");
+  if (row.revoked_at != null && !KEY_REVOCATION_REASONS.includes(row.revocation_reason)) problems.push(`revocation_reason is one of ${KEY_REVOCATION_REASONS.join(", ")}`);
+  if (row.revoked_at == null && row.revocation_reason != null) problems.push("revocation_reason is given only with revoked_at");
+  if (row.jwk !== undefined) {
+    let x = null;
+    try { x = keyJwkOf(row.public_pem).x; } catch {}
+    if (!row.jwk || row.jwk.kty !== "OKP" || row.jwk.crv !== "Ed25519" || row.jwk.x !== x) problems.push("jwk is the same public key, as an Ed25519 JWK");
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+// The document a company publishes at https://<its domain>/.well-known/spr-keys.json: every key it has sealed with,
+// retired and revoked ones included, so old records stay checkable.
+export const KEYS_DOCUMENT_SCHEMA = "luca.keys/0.1";
+export const KEY_WINDOW_MEMBERS = ["not_before", "retired_at", "revoked_at", "revocation_reason"];
+const KEY_ROW_MEMBERS = ["key_id", "algorithm", "public_pem", "not_before", "retired_at", "revoked_at", "revocation_reason", "rotation", "delegation"];
+export function buildKeysDocument({ entity, keys }) {
+  return { schema: KEYS_DOCUMENT_SCHEMA, entity, keys: keys.map((k) => {
+    const row = Object.fromEntries(KEY_ROW_MEMBERS.filter((m) => k[m] !== undefined && k[m] !== null).map((m) => [m, k[m]]));
+    return { ...row, algorithm: row.algorithm ?? "ed25519", jwk: keyJwkOf(k.public_pem) };
+  }) };
+}
+export function checkKeysDocument(doc) {
+  const problems = [];
+  if (!doc || typeof doc !== "object" || !Array.isArray(doc.keys)) return { ok: false, problems: ["a keys document is an object with a keys list"] };
+  if (doc.schema !== undefined && doc.schema !== KEYS_DOCUMENT_SCHEMA) problems.push(`schema is ${KEYS_DOCUMENT_SCHEMA}`);
+  if (typeof doc.entity !== "string" || !doc.entity) problems.push("entity names the company");
+  const seen = new Set();
+  doc.keys.forEach((k, i) => {
+    let idOk = false;
+    try { idOk = keyIdFor(k.public_pem) === k.key_id; } catch {}
+    if (!idOk) problems.push(`keys[${i}]: key_id is the key ID of public_pem`);
+    if (seen.has(k.key_id)) problems.push(`keys[${i}]: key ${k.key_id} is listed twice`);
+    seen.add(k.key_id);
+    for (const m of checkKeyWindow(k).problems) problems.push(`keys[${i}]: ${m}`);
+  });
+  return { ok: problems.length === 0, problems };
+}
+
+// -- a small DER reader, enough for a time-stamp token --
+const derAt = (buf, off) => {
+  if (off + 2 > buf.length) throw new Error("truncated");
+  const tag = buf[off]; let len = buf[off + 1], head = 2;
+  if (len & 0x80) { const n = len & 0x7f; if (n < 1 || n > 4 || off + 2 + n > buf.length) throw new Error("bad length"); len = 0; for (let i = 0; i < n; i++) len = len * 256 + buf[off + 2 + i]; head = 2 + n; }
+  if (off + head + len > buf.length) throw new Error("truncated");
+  return { tag, content: buf.subarray(off + head, off + head + len), raw: buf.subarray(off, off + head + len), end: off + head + len };
+};
+const derKids = (el) => { const out = []; for (let o = 0; o < el.content.length;) { const c = derAt(el.content, o); out.push(c); o = c.end; } return out; };
+const derOid = (el) => {
+  if (el.tag !== 0x06) throw new Error("not an OID");
+  const b = el.content, a = [Math.min(2, Math.floor(b[0] / 40)), b[0] - 40 * Math.min(2, Math.floor(b[0] / 40))]; let v = 0;
+  for (const x of b.subarray(1)) { v = v * 128 + (x & 0x7f); if (!(x & 0x80)) { a.push(v); v = 0; } }
+  return a.join(".");
+};
+const OID = { sha1: "1.3.14.3.2.26", sha256: "2.16.840.1.101.3.4.2.1", sha384: "2.16.840.1.101.3.4.2.2", sha512: "2.16.840.1.101.3.4.2.3",
+  signedData: "1.2.840.113549.1.7.2", tstInfo: "1.2.840.113549.1.9.16.1.4", contentType: "1.2.840.113549.1.9.3", messageDigest: "1.2.840.113549.1.9.4",
+  signingCert: "1.2.840.113549.1.9.16.2.12", signingCertV2: "1.2.840.113549.1.9.16.2.47", timeStamping: "1.3.6.1.5.5.7.3.8",
+  ecdsaSha256: "1.2.840.10045.4.3.2", ecdsaSha384: "1.2.840.10045.4.3.3", ecdsaSha512: "1.2.840.10045.4.3.4", ecPublicKey: "1.2.840.10045.2.1",
+  rsa: "1.2.840.113549.1.1.1", rsaSha256: "1.2.840.113549.1.1.11", rsaSha384: "1.2.840.113549.1.1.12", rsaSha512: "1.2.840.113549.1.1.13", ed25519: "1.3.101.112" };
+const HASH_OF = { [OID.sha1]: "sha1", [OID.sha256]: "sha256", [OID.sha384]: "sha384", [OID.sha512]: "sha512" };
+const generalizedTime = (s) => {
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\.\d+)?Z$/.exec(s);
+  if (!m) throw new Error("genTime is not a UTC GeneralizedTime");
+  return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7] ?? ""}Z`;
+};
+// A certificate from PEM text or DER bytes, or one already read.
+const toCertificate = (c) => c instanceof X509Certificate ? c : new X509Certificate(c);
+
+// Checks an anchor ({ type: "rfc3161", hash_algorithm: "sha256", hashed: "payload_sha256", token_der_base64 }) against
+// the payload hash it should bind, and, with certificates the checker chose, the time-stamp authority's signature.
+// Returns { anchor: one of ANCHOR_OUTCOMES, anchor_time?, tsa_cert_sha256?, detail? }.
+export function checkTimeAnchor(anchor, payloadHash, tsaCerts = []) {
+  if (!anchor) return { anchor: "absent" };
+  let anchorTime, tstDer, si, sigAlg, signedAttrs, digestAlg;
+  try {
+    if (anchor.type !== "rfc3161" || (anchor.hash_algorithm ?? "sha256") !== "sha256" || (anchor.hashed ?? "payload_sha256") !== "payload_sha256")
+      return { anchor: "binding_failed", detail: "the anchor is not an RFC 3161 token over the SHA-256 payload hash" };
+    const ci = derKids(derAt(Buffer.from(String(anchor.token_der_base64 ?? ""), "base64"), 0));
+    if (derOid(ci[0]) !== OID.signedData) return { anchor: "binding_failed", detail: "the token is not CMS SignedData" };
+    const sd = derKids(derKids(ci[1])[0]);
+    const encap = derKids(sd[2]);
+    if (derOid(encap[0]) !== OID.tstInfo) return { anchor: "binding_failed", detail: "the token does not hold a TSTInfo" };
+    tstDer = derKids(encap[1])[0].content;
+    const tst = derKids(derAt(tstDer, 0));
+    const [alg, hashed] = derKids(tst[2]);
+    anchorTime = generalizedTime(tst[4].content.toString("latin1"));
+    if (derOid(derKids(alg)[0]) !== OID.sha256 || hashed.content.toString("hex") !== payloadHash)
+      return { anchor: "binding_failed", anchor_time: anchorTime, detail: "the token's message imprint is not this payload's hash" };
+    const infos = derKids(sd[sd.length - 1]);
+    if (infos.length !== 1) return { anchor: "tsa_invalid", anchor_time: anchorTime, detail: "the token has more than one signer" };
+    si = derKids(infos[0]);
+    digestAlg = HASH_OF[derOid(derKids(si[2])[0])];
+    signedAttrs = si[3];
+    if (signedAttrs.tag !== 0xa0) return { anchor: "tsa_invalid", anchor_time: anchorTime, detail: "the token's signer has no signed attributes" };
+    sigAlg = derOid(derKids(si[4])[0]);
+  } catch (e) { return { anchor: "binding_failed", detail: `the token cannot be read: ${e.message}` }; }
+  if (!tsaCerts.length) return { anchor: "tsa_not_checked", anchor_time: anchorTime };
+  let attrs;
+  try { attrs = Object.fromEntries(derKids(signedAttrs).map((a) => { const [t, v] = derKids(a); return [derOid(t), derKids(v)[0]]; })); }
+  catch { return { anchor: "tsa_invalid", anchor_time: anchorTime, detail: "the signed attributes cannot be read" }; }
+  const forSig = Buffer.concat([Buffer.from([0x31]), signedAttrs.raw.subarray(1)]);
+  let detail = "no certificate you gave verifies the token's signature";
+  for (const given of tsaCerts) {
+    let cert;
+    try { cert = toCertificate(given); } catch { detail = "a certificate you gave cannot be read"; continue; }
+    try {
+      if (!digestAlg || digestAlg === "sha1") { detail = "the signer's digest algorithm is not SHA-2"; continue; }
+      const ct = attrs[OID.contentType], md = attrs[OID.messageDigest];
+      if (!ct || derOid(ct) !== OID.tstInfo) { detail = "the signed content type is not TSTInfo"; continue; }
+      if (!md || md.content.toString("hex") !== createHash(digestAlg).update(tstDer).digest("hex")) { detail = "the signed message digest is not the TSTInfo's"; continue; }
+      // ESSCertIDv2 (any SHA-2, default SHA-256) or ESSCertID (SHA-1): the token names the certificate it was signed under.
+      let named = null;
+      if (attrs[OID.signingCertV2]) {
+        const id = derKids(derKids(derKids(attrs[OID.signingCertV2])[0])[0]);
+        const h = id[0].tag === 0x30 ? HASH_OF[derOid(derKids(id[0])[0])] : "sha256";
+        named = { h, v: (id[0].tag === 0x30 ? id[1] : id[0]).content.toString("hex") };
+      } else if (attrs[OID.signingCert]) named = { h: "sha1", v: derKids(derKids(derKids(attrs[OID.signingCert])[0])[0])[0].content.toString("hex") };
+      if (!named || !named.h || named.v !== createHash(named.h).update(cert.raw).digest("hex")) { detail = "the token names another certificate"; continue; }
+      const hashFor = { [OID.ecdsaSha256]: "sha256", [OID.ecdsaSha384]: "sha384", [OID.ecdsaSha512]: "sha512", [OID.rsaSha256]: "sha256",
+        [OID.rsaSha384]: "sha384", [OID.rsaSha512]: "sha512", [OID.rsa]: digestAlg, [OID.ecPublicKey]: digestAlg, [OID.ed25519]: null };
+      if (!(sigAlg in hashFor)) { detail = "the token's signature algorithm is not one this version knows"; continue; }
+      if (!verify(hashFor[sigAlg], forSig, cert.publicKey, si[5].content)) { detail = "the signature does not verify under the certificate"; continue; }
+      if (!(cert.keyUsage ?? []).includes(OID.timeStamping)) { detail = "the certificate is not for time stamping"; continue; }
+      const t = Date.parse(anchorTime);
+      if (!(t >= Date.parse(cert.validFrom) && t <= Date.parse(cert.validTo))) { detail = "the certificate was not valid at the anchored time"; continue; }
+      return { anchor: "verified", anchor_time: anchorTime, tsa_cert_sha256: createHash("sha256").update(cert.raw).digest("hex") };
+    } catch (e) { detail = `the token does not verify: ${e.message}`; }
+  }
+  return { anchor: "tsa_invalid", anchor_time: anchorTime, detail };
+}
+
+// Whether a good seal carries weight for the time of what it sealed. key is the key row; time is the payload's own
+// time (payloadTimeOf), anchor the result of checkTimeAnchor. A handover from this key also ends its window, at the
+// handover's time (give it as retiredBy). Returns { weight, basis, time, detail }.
+export function sealWeight({ key, time = null, anchor = { anchor: "absent" }, retiredBy = null }) {
+  const from = key.not_before ? Date.parse(key.not_before) : -Infinity;
+  const ends = [key.retired_at, retiredBy].filter(Boolean).map(Date.parse);
+  const until = ends.length ? Math.min(...ends) : Infinity;
+  const verified = anchor.anchor === "verified";
+  if (key.revoked_at) {
+    if (!verified) return { weight: false, basis: "none", time, detail: `key ${key.key_id} was revoked on ${key.revoked_at} (${key.revocation_reason}); without an anchor verified under a time-stamp authority you trust, nothing proves the seal was made before then` };
+    const t = Date.parse(anchor.anchor_time), rev = Date.parse(key.revoked_at);
+    const ok = t >= from && t < rev && t < until;
+    return { weight: ok, basis: "anchor", time: anchor.anchor_time, detail: ok ? "" : t >= rev ? `the anchor dates the payload ${anchor.anchor_time}, after key ${key.key_id} was revoked on ${key.revoked_at}` : `the anchored time ${anchor.anchor_time} is outside key ${key.key_id}'s window` };
+  }
+  const at = verified ? anchor.anchor_time : time;
+  if (!at) return { weight: false, basis: "none", time: null, detail: "the payload states no time, and no verified anchor gives one" };
+  const t = Date.parse(at), ok = t >= from && t < until;
+  return { weight: ok, basis: verified ? "anchor" : "payload_time", time: at,
+    detail: ok ? "" : t < from ? `${at} is before key ${key.key_id}'s not_before ${key.not_before}` : `${at} is after key ${key.key_id} was retired (${new Date(until).toISOString()})` };
+}
+// The line a checker prints for key-window findings, or null when there are none and no anchors were met.
+export function keyWindowSummary(kw, strict = false) {
+  if (!kw || (!kw.findings.length && !kw.anchors.length)) return null;
+  const n = kw.findings.length, verified = kw.anchors.filter((a) => a.anchor === "verified").length;
+  const anchorsPart = kw.anchors.length ? `, ${kw.anchors.length} anchor${kw.anchors.length === 1 ? "" : "s"} (${verified} verified${kw.tsa_certs ? "" : "; no --tsa-cert given, so none can be"})` : "";
+  return `Key windows (RFC 0008, proposed): ${n} seal${n === 1 ? "" : "s"} with no weight${anchorsPart}.${n && !strict ? " Add --key-windows to exit with 3 on these." : ""}`;
+}
+// True when a key row says anything about its window, or was handed over from.
+export const hasKeyWindow = (k) => Boolean(k && (k.not_before || k.retired_at || k.revoked_at));
 
 // ---- 5.1 consent rules a checker works out for itself (RFC 0002) ---------------------------------------
 // A record says whether its payment kept to its intent (consent.within_consent and consent.checks). A checker does
@@ -628,6 +826,20 @@ export function verifyPackage(read, opts = {}) {
   if (kind === "book") check("this is a book's own folder: its seals and fields are checked below; it holds the private key, so share an export of it instead", true);
   else if (holdsKey) check("the package holds no private key", false, "key.pem is a private key and must never be shared");
   const keys = new Map(jsonl("keys.jsonl").map((k) => [k.key_id, k]));
+  // The company's published keys document (RFC 0008), fetched from its own domain rather than taken from the package:
+  // its windows replace whatever the package's own key rows say, and its keys are the expected keys unless others are given.
+  const keysDoc = opts.keysDocument ?? null;
+  if (keysDoc) {
+    const c = checkKeysDocument(keysDoc);
+    check("the keys document you gave is well formed (RFC 0008)", c.ok, c.problems.join("; "));
+    for (const d of Array.isArray(keysDoc.keys) ? keysDoc.keys : []) {
+      const k = keys.get(d?.key_id);
+      if (!k) continue;
+      const merged = { ...k };
+      for (const m of KEY_WINDOW_MEMBERS) { if (d[m] === undefined || d[m] === null) delete merged[m]; else merged[m] = d[m]; }
+      keys.set(k.key_id, merged);
+    }
+  }
   const signers = new Set();
   const sealOk = (payload, seal) => {
     const s = normalizeSeal(seal ?? {});
@@ -785,6 +997,50 @@ export function verifyPackage(read, opts = {}) {
     check(`every buyer's intent is sealed by an expected buyer key ${expectedBuyer.join(" or ")}`, [...buyerSigners].every((id) => expectedBuyer.includes(id)),
       [...buyerSigners].filter((id) => !expectedBuyer.includes(id)).join(", "));
 
+  // RFC 0008 (proposed): key windows and time anchors. A key's window is its not_before, its retired_at (or the time
+  // of a good handover from it, whichever is earlier) and its revoked_at. Each sealed payload's time is its own stated
+  // time, or the time of an anchor verified under a time-stamp authority certificate the checker gave. A seal whose
+  // time falls outside its key's window carries no weight; it is reported, as a broken consent rule is, since a book
+  // may truthfully hold records sealed before a key was revoked. An anchor that does not bind its payload fails.
+  const tsaCerts = opts.tsaCerts ?? [];
+  const retiredBy = new Map();
+  for (const id of goodHandover) {
+    const h = keys.get(id).rotation.payload, was = retiredBy.get(h.from);
+    if (typeof h.at === "string" && (!was || Date.parse(h.at) < Date.parse(was))) retiredBy.set(h.from, h.at);
+  }
+  for (const k of keys.values()) {
+    if (!hasKeyWindow(k) && k.revocation_reason === undefined && k.jwk === undefined) continue;
+    const c = checkKeyWindow(k);
+    check(`key ${k.key_id}: its window and JWK are well formed (RFC 0008)`, c.ok, c.problems.join("; "));
+  }
+  const manifestSealed = manifestBytes ? JSON.parse(manifestBytes.toString("utf8")) : null;
+  const disputeSealed = get("dispute.json") ? JSON.parse(get("dispute.json").toString("utf8")) : null;
+  const sealedItems = [
+    ...intents.map((i) => ({ what: `intent ${i.payload?.intent_id}`, payload: i.payload, seal: i.seal, anchor: i.anchor })),
+    ...jsonl("cancellations.jsonl").map((w) => ({ what: `withdrawal of intent ${w.payload?.intent_id}`, payload: w.payload, seal: w.seal, anchor: w.anchor })),
+    ...jsonl("checks.jsonl").map((c) => ({ what: `pre-payment check ${c.payload?.id}`, payload: c.payload, seal: c.seal, anchor: c.anchor })),
+    ...records.map((r) => ({ what: `record ${r.payload?.record_id}`, payload: r.payload, seal: r.seal, anchor: r.anchor })),
+    ...statements.map((e) => ({ what: `the statement for ${e.payload?.from} to ${e.payload?.to}`, payload: e.payload, seal: e.seal, anchor: e.anchor })),
+    ...(current ? [{ what: `the statement for ${current.period?.from} to ${current.period?.to}`, payload: current.period, seal: current.seal, anchor: current.anchor }] : []),
+    ...(manifestSealed?.seal ? [{ what: "the manifest", payload: manifestSealed.package, seal: manifestSealed.seal, anchor: manifestSealed.anchor }] : []),
+    ...(disputeSealed?.seal ? [{ what: "dispute.json", payload: disputeSealed.dispute, seal: disputeSealed.seal, anchor: disputeSealed.anchor }] : []),
+  ];
+  const windowFindings = [], anchors = [];
+  for (const it of sealedItems) {
+    const s = normalizeSeal(it.seal ?? {}), k = keys.get(s.key_id);
+    let a = { anchor: "absent" };
+    if (it.anchor !== undefined) {
+      let h = null;
+      try { h = payloadSha256(it.payload ?? {}); } catch {}
+      a = checkTimeAnchor(it.anchor, h, tsaCerts);
+      anchors.push({ what: it.what, key_id: s.key_id, ...a });
+      if (a.anchor === "binding_failed") check(`${it.what}: its anchor is a time-stamp token over its payload hash (RFC 0008)`, false, a.detail);
+    }
+    if (!k || (!hasKeyWindow(k) && !retiredBy.has(k.key_id))) continue;
+    const w = sealWeight({ key: k, time: payloadTimeOf(it.payload), anchor: a, retiredBy: retiredBy.get(k.key_id) ?? null });
+    if (!w.weight) windowFindings.push({ what: it.what, key_id: k.key_id, basis: w.basis, time: w.time, anchor: a.anchor, detail: w.detail });
+  }
+
   // A dispute package: its sealed statement names records in the package, and its summary is the text it hashed.
   const disputeBytes = get("dispute.json");
   if (disputeBytes) {
@@ -798,7 +1054,8 @@ export function verifyPackage(read, opts = {}) {
   }
 
   // Whose package it is.
-  const expected = (opts.expectedKeys ?? []).map((k) => isKeyId(k) ? k : keyIdFor(k));
+  const expected = ((opts.expectedKeys ?? []).length ? opts.expectedKeys : keysDoc && Array.isArray(keysDoc.keys) ? keysDoc.keys.map((k) => k?.key_id).filter(isKeyId) : [])
+    .map((k) => isKeyId(k) ? k : keyIdFor(k));
   let trust = "consistency-only";
   if (expected.length) {
     const trusted = new Set(expected);
@@ -815,5 +1072,6 @@ export function verifyPackage(read, opts = {}) {
   return { kind, ok, trust, signers: [...signers], expected_keys: expected, buyer_signers: [...buyerSigners],
     passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results,
     consent: { ok: consent.violations.length === 0, violations: consent.violations, unverified: consent.unverified, no_intent: consent.no_intent },
-    periods: { statements: allStatements.filter((x) => !replacedAll.has(payloadSha256(x.payload ?? {}))).length, findings: closing.findings } };
+    periods: { statements: allStatements.filter((x) => !replacedAll.has(payloadSha256(x.payload ?? {}))).length, findings: closing.findings },
+    key_windows: { findings: windowFindings, anchors, tsa_certs: tsaCerts.length } };
 }

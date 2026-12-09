@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import * as L from "@luca-network/spr";
 
-export const SDK_PRODUCER = { name: "spr-sdk", version: "0.3.4" };
+export const SDK_PRODUCER = { name: "spr-sdk", version: "0.4.0" };
 const RECORD_SCHEMA = "luca.record/0.7";   // SPR section 6; the hosted service seals the same schema
 const INTENT_SCHEMA = "luca.intent/0.1";
 const INTENT_STATUSES = ["open", "matched", "expired", "withdrawn"];
@@ -1063,6 +1063,14 @@ export class SprBook {
       return { from: handover.from, to: handover.to, at: handover.at, key_file: this.keyFile,
         next: "If Luca keeps this book, send it again: the handover registers the new key" };
     });
+  }
+
+  // The book's keys as the document a company publishes at https://<its domain>/.well-known/spr-keys.json (RFC 0008,
+  // proposed): every key it has sealed with, each with its JWK; a key handed over from is retired at the handover.
+  keysDocument() {
+    const rows = [...this.keyring.values()];
+    const retired = new Map(rows.filter((k) => k.rotation?.payload?.from).map((k) => [k.rotation.payload.from, k.rotation.payload.at]));
+    return L.buildKeysDocument({ entity: this.cfg.entity, keys: rows.map((k) => retired.has(k.key_id) && !k.retired_at ? { ...k, retired_at: retired.get(k.key_id) } : k) });
   }
 
   // ---- Luca, the hosted service (optional) ----

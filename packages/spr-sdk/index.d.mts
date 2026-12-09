@@ -84,6 +84,8 @@ export declare class SprBook {
   packageParts(opts?: PartOptions): Record<string, string>[];
   /** A new key for the book, handed over by the old one in keys.jsonl. Records sealed before stay checkable. */
   rotateKey(opts?: { key?: KeyObject | string; reason?: string }): { from: string; to: string; at: string; key_file: string | null; next: string };
+  /** The book's keys as the document to publish at /.well-known/spr-keys.json (RFC 0008, proposed). */
+  keysDocument(): { schema: string; entity: string; keys: Array<Record<string, any>> };
   /** Sends the book to Luca, which checks every seal before storing anything. url and apiKey default to LUCA_URL and LUCA_API_KEY. */
   sendToLuca(opts?: LucaOptions): Promise<LucaImport>;
   /** Asks Luca to accept this book's key for an entity, with a finance user's key. */
