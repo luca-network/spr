@@ -1,4 +1,4 @@
-"""python -m spr <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]... [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--consent] [--key-windows] [--json]  |  python -m spr --vectors [--proposed] [<vectors.json>] [--json]
+"""python -m spr <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]... [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--min-grade <grade>] [--consent] [--key-windows] [--json]  |  python -m spr --vectors [--proposed] [<vectors.json>] [--json]
 
 Without --key the result shows the package is consistent with the keys it carries: anyone can make a consistent
 package with a key of their own. With the company's public key (from the company, not from the package), every seal
@@ -15,7 +15,9 @@ key. Keys may carry a window (RFC 0008, proposed): a seal whose payload's time f
 weight and is listed; an RFC 3161 anchor proves a time only under a time-stamp authority certificate you give with
 --tsa-cert. --keys-document takes the company's published key list (/.well-known/spr-keys.json, from its own domain):
 its windows replace the package's own, and its keys are the expected keys unless --key is given. With --key-windows, also 3 when a seal carries no weight. Without these flags the findings are listed and
-counted, and the code stays 0, since a book may truthfully hold them."""
+counted, and the code stays 0, since a book may truthfully hold them. A record may state its settlement grade (RFC 0009,
+proposed); one that claims more than its facts show fails. With --min-grade, outflows below that grade are listed and the
+exit code is 3 when there are any."""
 import json
 import os
 import re
@@ -23,13 +25,21 @@ import sys
 
 from . import run_vectors, verify_folder
 from .format import _certificate
-from .format import RULES_NEEDING_AN_INTENT, consent_summary, key_window_summary, period_summary
+from .format import RULES_NEEDING_AN_INTENT, SETTLEMENT_GRADES, consent_summary, key_window_summary, period_summary, settlement_line
 
 args = sys.argv[1:]
 as_json = "--json" in args
 keys, buyers, closers, tsa_files, rest, i = [], [], [], [], [], 0
 doc_file = None
+min_grade = None
 while i < len(args):
+    if args[i] == "--min-grade":
+        if i + 1 >= len(args) or args[i + 1] not in SETTLEMENT_GRADES:
+            print(f"--min-grade is one of {', '.join(SETTLEMENT_GRADES)}")
+            sys.exit(2)
+        min_grade = args[i + 1]
+        i += 2
+        continue
     if args[i] == "--keys-document":
         if i + 1 >= len(args):
             print("--keys-document needs a file")
@@ -90,7 +100,7 @@ else:
         except Exception as e:
             print(f"--keys-document: {e}")
             sys.exit(2)
-    out = verify_folder(rest[0], load(keys), load(buyers), load(closers), tsa_certs, keys_document)
+    out = verify_folder(rest[0], load(keys), load(buyers), load(closers), tsa_certs, keys_document, min_grade)
 if as_json:
     print(json.dumps(out, indent=2))
 else:
@@ -131,6 +141,12 @@ else:
             print(f"  ANCHOR     {x['what']}: {x['anchor']}" + (f" {x['anchor_time']}" if x.get("anchor_time") else "") + (f"\n        {x['detail']}" if x.get("detail") else ""))
         for x in kw["findings"]:
             print(f"  NO WEIGHT  {x['what']}, sealed by key {x['key_id']}\n        {x['detail']}")
+        st = out.get("settlement")
+        for x in (st or {}).get("below") or []:
+            print(f"  BELOW GRADE  record {x['record_id']}: {x['grade']}, below {min_grade}")
+        sl = settlement_line(st)
+        if sl:
+            print(sl)
         ks = key_window_summary(kw, "--key-windows" in args)
         if ks:
             print(ks)
@@ -143,4 +159,5 @@ else:
 c = out.get("consent") or {}
 findings = len(c.get("violations") or []) + len(c.get("no_intent") or []) + len((out.get("periods") or {}).get("findings") or [])
 weightless = len((out.get("key_windows") or {}).get("findings") or [])
-sys.exit(1 if out["failed"] else 3 if ("--consent" in args and findings) or ("--key-windows" in args and weightless) else 0)
+below = len((out.get("settlement") or {}).get("below") or [])
+sys.exit(1 if out["failed"] else 3 if ("--consent" in args and findings) or ("--key-windows" in args and weightless) or (min_grade and below) else 0)

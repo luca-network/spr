@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from . import format as L
 
-SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.4.0"}
+SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.5.0"}
 RECORD_SCHEMA = "luca.record/0.7"
 INTENT_SCHEMA = "luca.intent/0.1"
 CLOCK_SKEW = timedelta(minutes=2)
@@ -184,6 +184,16 @@ def _mandate_ref_of(m):
         sha = None
     return {"id": m.get("mandate_id"), "issuer": m.get("issuer"), "scope": m.get("scope"), "valid_from": m.get("valid_from"),
             "valid_until": m.get("valid_until"), "sha256": sha}
+
+
+def _settlement_grade_of(confirmed_by, evidence, source_id):
+    """The settlement grade a record can show (RFC 0009, proposed), or None, which reads as self_reported."""
+    ev = evidence or {}
+    if ev.get("kind") == "onchain" and ev.get("chain") and ev.get("tx_hash") and str(ev["tx_hash"]).lower() == str(source_id).lower():
+        return {"grade": "rail_anchored"}
+    if isinstance(confirmed_by, str) and confirmed_by.strip():
+        return {"grade": "rail_confirmed", "confirmed_by": confirmed_by.strip()}
+    return None
 
 
 def _evidence_of(source_id, evidence, evidence_type, network, provider):
@@ -768,6 +778,7 @@ class SprBook:
              counterparty_type: Optional[str] = None, counterparty_id=None, receipt: Optional[dict] = None,
              order_id: Optional[str] = None, processor_transaction_id: Optional[str] = None, invoice_ref: Optional[str] = None,
              buyer_intent: Optional[dict] = None, buyer_key=None, buyer_authentication: Optional[dict] = None,
+             confirmed_by: Optional[str] = None,
              ) -> dict:
         if not rail or not source_id:
             raise ValueError("rail and source_id are required")
@@ -829,6 +840,7 @@ class SprBook:
                         "network": network, "evidence_type": evidence_type, "settlement_provider": settlement_provider,
                         "counterparty_type": counterparty_type, "counterparty_id": counterparty_id, "receipt": receipt,
                         "order_id": order_id, "processor_transaction_id": processor_transaction_id, "invoice_ref": invoice_ref,
+                        "confirmed_by": confirmed_by,
                         }.items() if v is not None}
         payload = {
             "schema": RECORD_SCHEMA, "record_id": f"LR-{rail.upper()}-{L.sha256_hex(key)[:10].upper()}-v{version}",
@@ -845,6 +857,9 @@ class SprBook:
             "consent": consent, "evidence": _evidence_of(source_id, evidence, evidence_type, network, settlement_provider),
             **self._principal_info(), **_profile_facts_of(counterparty_type, counterparty_id, receipt), "producer": self.producer,
         }
+        grade = _settlement_grade_of(confirmed_by, payload["evidence"], source_id)
+        if grade:
+            payload["settlement_grade"] = grade
         problems = L.check_record(payload)["problems"]
         if problems:
             raise ValueError(f"The record would not meet SPR: {'; '.join(problems)}")
@@ -1353,7 +1368,7 @@ def _luca_call(url: Optional[str], api_key: Optional[str], path: str, body: dict
 
 
 def verify_folder(folder: str, expected_keys: Optional[list] = None, buyer_keys: Optional[list] = None, closing_keys: Optional[list] = None,
-                  tsa_certs: Optional[list] = None, keys_document: Optional[dict] = None) -> dict:
+                  tsa_certs: Optional[list] = None, keys_document: Optional[dict] = None, min_grade: Optional[str] = None) -> dict:
     """Checks a package folder, reading only the package's own files, from inside the folder, and no links."""
     root = os.path.realpath(folder)
 
@@ -1370,4 +1385,4 @@ def verify_folder(folder: str, expected_keys: Optional[list] = None, buyer_keys:
             raise ValueError(f"{name} is outside the package folder")
         with open(real, "rb") as f:
             return f.read()
-    return L.verify_package(read, expected_keys, buyer_keys, closing_keys, tsa_certs, keys_document)
+    return L.verify_package(read, expected_keys, buyer_keys, closing_keys, tsa_certs, keys_document, min_grade)

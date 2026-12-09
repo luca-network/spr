@@ -34,7 +34,7 @@ SHA-256, written as 64 lower-case hexadecimal characters. Text is hashed as UTF-
 
 **Keys.** A seal key is Ed25519. Its key ID is `ed25519:` followed by the first 16 hexadecimal characters of the SHA-256 of the base64 text of the public key's SubjectPublicKeyInfo (DER).
 
-The hash is taken over the base64 text: the DER is encoded in standard base64, with padding and no line breaks, and the SHA-256 is computed over those ASCII characters. A reader that hashes the DER bytes themselves gets a different ID. For the public key of the key whose Ed25519 seed is `01` repeated 32 times, the base64 text is `MCowBQYDK2VwAyEAiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=` and the key ID is `ed25519:58961a3f86039470`; hashing the DER bytes would give `fd110d301d2f077d`.
+The hash is taken over the base64 text: the DER is encoded in standard base64, with padding and no line breaks, and the SHA-256 is computed over those ASCII characters. A reader that hashes the DER bytes themselves gets a different ID. For the key whose Ed25519 seed is `01` repeated 32 times, the base64 text is `MCowBQYDK2VwAyEAiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=` and the key ID is `ed25519:58961a3f86039470`; hashing the DER bytes would give `fd110d301d2f077d`.
 
 **Algorithms.** A seal names one of two algorithms:
 
@@ -156,6 +156,8 @@ A record MAY carry any other member. Luca's records carry, among others:
 
 A reader MUST keep members it does not understand, because the seal covers them.
 
+**Proposed, open for comment.** RFC 0009 (`rfcs/0009-settlement-grade.md`) lets a record state how firm its evidence that the money moved is, in `settlement_grade`: `self_reported`, `rail_confirmed` (naming who confirmed it) or `rail_anchored` (the payment's own transaction on a public chain, in `evidence`). A record with none is `self_reported`, and a checker fails a record that claims more than it shows (rule G1). Checkers from version 0.5.0 apply G1 and report the grades. It is not part of this draft until the RFC is decided.
+
 **Corrections.** When the facts of a payment change (the rail confirms a different amount, a classification is corrected), the producer seals a new version with `version` one higher and `supersedes` naming the version replaced. In a set of records, every version a record names in `supersedes` SHOULD be present, and the current version of a payment is the one no other version supersedes.
 
 Where the payments come from an agent and not from a rail's own feed, a changed retry and a deliberate correction look alike. Such a producer SHOULD return the sealed record unchanged when it is given the same facts again. It SHOULD refuse different facts for a payment already sealed unless the caller gives a reason, and seal that reason in the new version as `correction.reason`. A pending payment that clears needs no reason.
@@ -258,7 +260,7 @@ A **checker** conforms when it gives the answer each vector in `packages/spr/vec
 - which records and intents have their core fields;
 - key handovers, good and bad.
 
-The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open for comment (0002, 0003 and 0008). They are not part of conformance until those RFCs are decided. Run them with `--vectors --proposed`.
+The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open for comment (0002, 0003, 0008 and 0009). They are not part of conformance until those RFCs are decided. Run them with `--vectors --proposed`.
 
 Run them against this library with:
 

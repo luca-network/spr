@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/luca-network/spr",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@luca-network/spr-mcp",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "transport": {
         "type": "stdio"
       },

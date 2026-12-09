@@ -32,6 +32,8 @@ export interface SettlementInput {
   x402?: { authorization?: { nonce?: string } }; evidence?: Record<string, unknown>;
   /** Machine Payment Profile (RFC 0001), each sealed only when given. counterparty_id is "scheme:value", such as "domain:data.example". */
   network?: string; evidence_type?: "onchain" | "provider_reference" | string; settlement_provider?: string;
+  /** Who confirmed the settlement (the rail, processor or facilitator): the record's settlement_grade becomes rail_confirmed (RFC 0009, proposed). */
+  confirmed_by?: string;
   counterparty_type?: string; counterparty_id?: string | { scheme?: string; value: string }; receipt?: { ref?: string; sha256?: string; kind?: string };
 }
 /** "conflict": different facts for a payment already sealed, given without a correction. Nothing is sealed, and

@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import * as L from "@luca-network/spr";
 
-export const SDK_PRODUCER = { name: "spr-sdk", version: "0.4.0" };
+export const SDK_PRODUCER = { name: "spr-sdk", version: "0.5.0" };
 const RECORD_SCHEMA = "luca.record/0.7";   // SPR section 6; the hosted service seals the same schema
 const INTENT_SCHEMA = "luca.intent/0.1";
 const INTENT_STATUSES = ["open", "matched", "expired", "withdrawn"];
@@ -108,6 +108,14 @@ function evidenceOf(input) {
   const built = { kind: kind ?? "provider_reference", network, provider,
     ...(kind === "onchain" ? { chain: network, tx_hash: /^0x[0-9a-f]+$/i.test(input.source_id) ? input.source_id.toLowerCase() : input.source_id } : { reference: input.source_id }) };
   return { ...built, ...(input.evidence ?? {}) };
+}
+// The settlement grade a record can show (RFC 0009, proposed): rail_anchored where the evidence is the payment's own
+// transaction on a public chain, rail_confirmed where the caller names who confirmed it; otherwise none is written,
+// which reads as self_reported.
+function settlementGradeOf(input, evidence, sourceId) {
+  if (evidence?.kind === "onchain" && evidence.chain && evidence.tx_hash && String(evidence.tx_hash).toLowerCase() === String(sourceId).toLowerCase()) return { grade: "rail_anchored" };
+  if (typeof input.confirmed_by === "string" && input.confirmed_by.trim()) return { grade: "rail_confirmed", confirmed_by: input.confirmed_by.trim() };
+  return null;
 }
 // The merchant's order ID and the processor's transaction ID: what a merchant's or a buyer's finance team, a
 // processor and a card network use to find the same payment.
@@ -683,6 +691,8 @@ export class SprBook {
       rail_authorization: nonce ? [{ scheme: `${input.rail}_payment`, reference: nonce }] : [],
       consent, evidence: evidenceOf(input), ...this.principalInfo(), ...profileFactsOf(input), producer: this.cfg.producer,
     };
+    const grade = settlementGradeOf(input, payload.evidence, sourceId);
+    if (grade) payload.settlement_grade = grade;
     const problems = L.checkRecord(payload).problems;
     if (problems.length) throw new Error(`The record would not meet SPR: ${problems.join("; ")}`);
     if (buyer && !this.buyerIntents.has(buyer.ref.payload_sha256)) {

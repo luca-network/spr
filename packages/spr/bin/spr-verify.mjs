@@ -4,7 +4,7 @@
 // payment was bound, and every key handover.
 //
 //   spr-verify <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]...
-//              [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--consent] [--key-windows] [--json]
+//              [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--min-grade <grade>] [--consent] [--key-windows] [--json]
 //   spr-verify --vectors        checks this library against vectors/vectors.json
 //   spr-verify --vectors --proposed   against vectors/proposed.json: the vectors of RFCs still open for comment
 //
@@ -27,6 +27,10 @@
 // expected keys unless --key is given. A seal under a revoked key carries weight only with such
 // an anchor dated before the revocation.
 //
+// A record may state its settlement grade (RFC 0009, proposed): self_reported, rail_confirmed (naming who confirmed it)
+// or rail_anchored (on a public ledger, with the chain and transaction). A record that claims more than its facts show
+// fails. With --min-grade, outflows below that grade are listed, and the exit code is 3 when there are any.
+//
 // Exit code 0 when every check passes, 1 when a check fails, 2 when the command is wrong. With --consent, also 3 when
 // the package is intact but a payment breaks a consent rule, an outflow has no intent, or a period was not closed by a
 // closing key. With --key-windows, also 3 when a seal carries no weight under its key's window. Without these flags the
@@ -35,7 +39,7 @@ import { readFileSync, existsSync, lstatSync, realpathSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
 import { join, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { verifyPackage, PACKAGE_FILES, RULES_NEEDING_AN_INTENT, consentSummary, periodSummary, keyWindowSummary } from "../index.mjs";
+import { verifyPackage, PACKAGE_FILES, RULES_NEEDING_AN_INTENT, consentSummary, periodSummary, keyWindowSummary, settlementLine, SETTLEMENT_GRADES } from "../index.mjs";
 import { runVectors } from "../vectors/run.mjs";
 
 const args = process.argv.slice(2);
@@ -48,9 +52,14 @@ if (args.includes("--vectors")) {
   process.exit(out.failed ? 1 : 0);
 }
 const keys = [], buyers = [], closers = [], tsaFiles = [], rest = [];
-let docFile = null;
+let docFile = null, minGrade = null;
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--keys-document") {
+  if (args[i] === "--min-grade") {
+    const v = args[++i];
+    if (!SETTLEMENT_GRADES.includes(v)) { console.error(`--min-grade is one of ${SETTLEMENT_GRADES.join(", ")}`); process.exit(2); }
+    minGrade = v;
+  }
+  else if (args[i] === "--keys-document") {
     const v = args[++i];
     if (!v) { console.error("--keys-document needs a file"); process.exit(2); }
     docFile = v;
@@ -68,7 +77,7 @@ for (let i = 0; i < args.length; i++) {
   else if (!args[i].startsWith("--")) rest.push(args[i]);
 }
 const dir = rest[0];
-if (!dir) { console.error("usage: spr-verify <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]... [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--consent] [--key-windows] [--json] | --vectors"); process.exit(2); }
+if (!dir) { console.error("usage: spr-verify <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]... [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--min-grade <grade>] [--consent] [--key-windows] [--json] | --vectors"); process.exit(2); }
 const load = (ks) => ks.map((k) => /^ed25519:[0-9a-f]{16}$/.test(k) ? k : readFileSync(k, "utf8"));
 const expectedKeys = load(keys), buyerKeys = load(buyers), closingKeys = load(closers);
 
@@ -89,7 +98,7 @@ catch (e) { console.error(`--tsa-cert: ${e.message}`); process.exit(2); }
 let keysDocument = null;
 try { keysDocument = docFile ? JSON.parse(readFileSync(docFile, "utf8")) : null; }
 catch (e) { console.error(`--keys-document: ${e.message}`); process.exit(2); }
-const out = verifyPackage(read, { expectedKeys, buyerKeys, closingKeys, tsaCerts, keysDocument });
+const out = verifyPackage(read, { expectedKeys, buyerKeys, closingKeys, tsaCerts, keysDocument, minGrade });
 if (asJson) console.log(JSON.stringify(out, null, 2));
 else {
   console.log(`  Sealed by: ${out.signers.join(", ") || "nothing sealed"}`);
@@ -120,6 +129,9 @@ else {
     for (const x of kw.anchors) console.log(`  ANCHOR     ${x.what}: ${x.anchor}${x.anchor_time ? ` ${x.anchor_time}` : ""}${x.detail ? `\n        ${x.detail}` : ""}`);
     for (const x of kw.findings) console.log(`  NO WEIGHT  ${x.what}, sealed by key ${x.key_id}\n        ${x.detail}`);
   }
+  for (const x of out.settlement.below) console.log(`  BELOW GRADE  record ${x.record_id}: ${x.grade}, below ${minGrade}`);
+  const sl = settlementLine(out.settlement);
+  if (sl) console.log(sl);
   const ks = keyWindowSummary(out.key_windows, args.includes("--key-windows"));
   if (ks) console.log(ks);
   console.log(consentSummary(out.consent, args.includes("--consent")));
@@ -130,4 +142,4 @@ else {
 // period not closed by a closing key.
 const findings = out.consent.violations.length + (out.consent.no_intent?.length ?? 0) + (out.periods?.findings?.length ?? 0);
 const weightless = out.key_windows.findings.length;
-process.exit(out.failed ? 1 : (args.includes("--consent") && findings) || (args.includes("--key-windows") && weightless) ? 3 : 0);
+process.exit(out.failed ? 1 : (args.includes("--consent") && findings) || (args.includes("--key-windows") && weightless) || (minGrade && out.settlement.below.length) ? 3 : 0);

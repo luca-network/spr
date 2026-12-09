@@ -683,6 +683,58 @@ def key_window_summary(kw: Optional[dict], strict: bool = False) -> Optional[str
     return f"Key windows (RFC 0008, proposed): {n} seal{'' if n == 1 else 's'} with no weight{part}.{tail}"
 
 
+# ---- 6.1 settlement grade (RFC 0009, proposed) ---------------------------------------------------------
+SETTLEMENT_GRADES = ("self_reported", "rail_confirmed", "rail_anchored")
+
+
+def settlement_grade_rank(g) -> int:
+    return SETTLEMENT_GRADES.index(g or "self_reported")
+
+
+def _nonempty(v) -> bool:
+    return isinstance(v, str) and bool(v.strip())
+
+
+def check_settlement_grade(p) -> dict:
+    sg = (p or {}).get("settlement_grade") if isinstance(p, dict) else None
+    if sg is None:
+        return {"grade": "self_reported", "stated": False, "ok": True, "problems": []}
+    problems = []
+    if not isinstance(sg, dict) or sg.get("grade") not in SETTLEMENT_GRADES:
+        problems.append(f"settlement_grade.grade is one of {', '.join(SETTLEMENT_GRADES)}")
+    elif sg["grade"] == "rail_confirmed" and not _nonempty(sg.get("confirmed_by")):
+        problems.append("a rail_confirmed settlement names who confirmed it in settlement_grade.confirmed_by")
+    elif sg["grade"] == "rail_anchored":
+        ev = p.get("evidence") or {}
+        if ev.get("kind") != "onchain" or not _nonempty(ev.get("chain")) or not _nonempty(ev.get("tx_hash")):
+            problems.append("a rail_anchored settlement gives the chain and the transaction in evidence (kind onchain, chain, tx_hash)")
+        elif str(ev["tx_hash"]).lower() != str((p.get("source") or {}).get("id") or "").lower():
+            problems.append("a rail_anchored settlement's evidence.tx_hash is the payment's own source.id")
+    return {"grade": "self_reported" if problems else sg["grade"], "stated": True, "ok": not problems, "problems": problems}
+
+
+def settlement_summary(payloads: list, min_grade: Optional[str] = None) -> dict:
+    counts = {g: 0 for g in SETTLEMENT_GRADES}
+    below = []
+    for p in payloads:
+        c = check_settlement_grade(p)
+        counts[c["grade"]] += 1
+        if min_grade and (p or {}).get("direction", "outflow") == "outflow" and settlement_grade_rank(c["grade"]) < settlement_grade_rank(min_grade):
+            below.append({"record_id": p.get("record_id"), "grade": c["grade"], "amount_minor": p.get("amount_minor"), "currency": p.get("currency")})
+    return {"counts": counts, "min_grade": min_grade, "below": below}
+
+
+def settlement_line(st: Optional[dict]) -> Optional[str]:
+    if not st:
+        return None
+    stated = st["counts"]["rail_confirmed"] + st["counts"]["rail_anchored"]
+    if not stated and not st["min_grade"]:
+        return None
+    n = len(st["below"])
+    return (f"Settlement grades (RFC 0009, proposed): {st['counts']['rail_anchored']} rail-anchored, {st['counts']['rail_confirmed']} rail-confirmed, "
+            f"{st['counts']['self_reported']} self-reported" + (f"; {n} outflow{'' if n == 1 else 's'} below {st['min_grade']}" if st["min_grade"] else "") + ".")
+
+
 def payee_key(v) -> Optional[str]:
     """One payee, however it is written: wallet addresses, domains and email addresses do not depend on case."""
     if v is None or v == "":
@@ -1105,7 +1157,8 @@ def check_record_set(payloads: list) -> dict:
 
 
 def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Optional[list] = None, buyer_keys: Optional[list] = None,
-                   closing_keys: Optional[list] = None, tsa_certs: Optional[list] = None, keys_document: Optional[dict] = None) -> dict:
+                   closing_keys: Optional[list] = None, tsa_certs: Optional[list] = None, keys_document: Optional[dict] = None,
+                   min_grade: Optional[str] = None) -> dict:
     """Every check of a package (section 8). Without expected_keys the result shows the package is consistent with the
     keys it carries (trust "consistency-only"). With the company's public keys or key IDs, every seal must be by one
     of them or by a key one of them handed over to (trust "expected-key"); any other signer fails."""
@@ -1220,6 +1273,13 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
             if i and b.get("nonce"):
                 expected = intent_nonce(normalize_seal(i["seal"])["payload_sha256"], b["seq"] if isinstance(b.get("seq"), int) else 0)
                 check(f"record {p['record_id']}: bound only when the nonce is the intent's fingerprint (rule B1)", (b.get("status") == "bound") == (b["nonce"].lower() == expected), f"expected {expected}")
+    # RFC 0009 (proposed): a record claims no firmer settlement grade than its facts show (rule G1).
+    for r in records:
+        g = check_settlement_grade(r.get("payload"))
+        if g["stated"]:
+            check(f"record {(r.get('payload') or {}).get('record_id')} claims only the settlement grade its facts show (rule G1)", g["ok"], "; ".join(g["problems"]))
+    if min_grade is not None and min_grade not in SETTLEMENT_GRADES:
+        raise ValueError(f"min_grade is one of {', '.join(SETTLEMENT_GRADES)}")
     rs = check_record_set([r.get("payload") or {} for r in records])
     check("no record ID holds two different records, and no payment has two records of one version", rs["ok"], "; ".join(rs["problems"]))
 
@@ -1396,7 +1456,8 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
             "passed": len(results) - failed, "failed": failed, "results": results,
             "consent": {"ok": not consent["violations"], "violations": consent["violations"], "unverified": consent["unverified"], "no_intent": consent["no_intent"]},
             "periods": {"statements": sum(1 for x in all_statements if payload_sha256(x.get("payload") or {}) not in replaced_all), "findings": closing["findings"]},
-            "key_windows": {"findings": window_findings, "anchors": anchors, "tsa_certs": len(tsa_certs)}}
+            "key_windows": {"findings": window_findings, "anchors": anchors, "tsa_certs": len(tsa_certs)},
+            "settlement": settlement_summary(current_versions([r.get("payload") or {} for r in records]), min_grade)}
 
 
 # ---- the vectors -----------------------------------------------------------------------------------------
@@ -1495,5 +1556,9 @@ def run_vectors(v: dict) -> dict:
         w = seal_weight(key, payload_time_of(c["sealed"]["payload"]), a)
         same(f"key window: {c['name']}: carries weight", w["weight"], c["weight"])
         same(f"key window: {c['name']}: on what", w["basis"], c["basis"])
+    # RFC 0009 (proposed): settlement grade.
+    for c in v.get("settlement_grade_cases", []):
+        g = check_settlement_grade(c["record"])
+        check(f"settlement grade: {c['name']}", g["grade"] == c["grade"] and g["ok"] == c["ok"], f"got {g['grade']} ({'ok' if g['ok'] else '; '.join(g['problems'])})")
     failed = sum(1 for r in results if not r["ok"])
     return {"spec": v.get("spec"), "passed": len(results) - failed, "failed": failed, "results": results}
