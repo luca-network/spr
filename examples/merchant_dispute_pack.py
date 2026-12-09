@@ -1,4 +1,4 @@
-"""A merchant's side of an agent payment (SPR 0.2.0): the buyer's sealed intent checked with the buyer's key, how the
+"""A merchant's side of an agent payment (since SPR 0.2.0): the buyer's sealed intent checked with the buyer's key, how the
 buyer authenticated, the order and processor references, and one payment's evidence for a chargeback response.
 
     pip install spr-sdk

@@ -145,7 +145,7 @@ What changed in each version, and what you may need to change on upgrading: [`CH
 
 ## Status
 
-This is draft 1 of the format and version 0.1 of the libraries. We expect to change things as people use them. Tell us what breaks or what's missing: open an issue, or write to hello@luca.network.
+This is draft 1 of the format, and the libraries are before version 1.0 (the current version is in [`CHANGELOG.md`](CHANGELOG.md)). We expect to change things as people use them. Tell us what breaks or what's missing: open an issue, or write to hello@luca.network.
 
 ## License
 

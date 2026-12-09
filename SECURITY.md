@@ -8,7 +8,7 @@ We answer within two working days, tell you what we found and when a fix will sh
 
 ## Versions we fix
 
-The latest 0.1 release of `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk`.
+The latest release of `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk`, which share one version number (see [`CHANGELOG.md`](CHANGELOG.md)). A fix goes into a new release, so upgrade to receive it.
 
 ## What these packages do and do not claim
 
