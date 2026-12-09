@@ -2,6 +2,10 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## Repository changes since 0.5.0
+
+- The README, SECURITY.md and the payee example no longer name version 0.1: the supported version is the latest release, as listed here. Nothing in the published packages changes.
+
 ## 0.5.0 (December 2026)
 
 **New (RFC 0009, open for comment)**

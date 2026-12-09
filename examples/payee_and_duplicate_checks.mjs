@@ -1,4 +1,4 @@
-// The checks before an agent pays (SPR 0.1.11): a payee the agent was never meant to pay is declined, and so is the
+// The checks before an agent pays (since SPR 0.1.11): a payee the agent was never meant to pay is declined, and so is the
 // same invoice paid twice. Every answer is sealed with the company's key.
 //   npm install @luca-network/spr-sdk
 //   node payee_and_duplicate_checks.mjs
