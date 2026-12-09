@@ -480,8 +480,50 @@ export function keyWindowSummary(kw, strict = false) {
   const anchorsPart = kw.anchors.length ? `, ${kw.anchors.length} anchor${kw.anchors.length === 1 ? "" : "s"} (${verified} verified${kw.tsa_certs ? "" : "; no --tsa-cert given, so none can be"})` : "";
   return `Key windows (RFC 0008, proposed): ${n} seal${n === 1 ? "" : "s"} with no weight${anchorsPart}.${n && !strict ? " Add --key-windows to exit with 3 on these." : ""}`;
 }
+// The line a checker prints for settlement grades, or null when no record states one and none was asked for.
+export function settlementLine(st) {
+  if (!st) return null;
+  const stated = st.counts.rail_confirmed + st.counts.rail_anchored;
+  if (!stated && !st.min_grade) return null;
+  const n = st.below.length;
+  return `Settlement grades (RFC 0009, proposed): ${st.counts.rail_anchored} rail-anchored, ${st.counts.rail_confirmed} rail-confirmed, ${st.counts.self_reported} self-reported` +
+    (st.min_grade ? `; ${n} outflow${n === 1 ? "" : "s"} below ${st.min_grade}` : "") + ".";
+}
 // True when a key row says anything about its window, or was handed over from.
 export const hasKeyWindow = (k) => Boolean(k && (k.not_before || k.retired_at || k.revoked_at));
+
+// ---- 6.1 settlement grade (RFC 0009, proposed) ---------------------------------------------------------
+// How firm a record's evidence that the money moved is: self_reported (the agent or producer says so), rail_confirmed
+// (the rail, a processor or a facilitator confirmed it, and the record names who), rail_anchored (the payment is on a
+// public ledger anyone can read, and the record gives the chain and the transaction). A record with no grade is
+// self_reported. A record that claims a firmer grade than its facts show breaks rule G1 and fails the package.
+export const SETTLEMENT_GRADES = ["self_reported", "rail_confirmed", "rail_anchored"];
+export const settlementGradeRank = (g) => SETTLEMENT_GRADES.indexOf(g ?? "self_reported");
+export function checkSettlementGrade(p) {
+  const sg = p?.settlement_grade;
+  if (sg === undefined || sg === null) return { grade: "self_reported", stated: false, ok: true, problems: [] };
+  const problems = [];
+  if (typeof sg !== "object" || Array.isArray(sg) || !SETTLEMENT_GRADES.includes(sg.grade)) problems.push(`settlement_grade.grade is one of ${SETTLEMENT_GRADES.join(", ")}`);
+  else if (sg.grade === "rail_confirmed" && !isStr(sg.confirmed_by)) problems.push("a rail_confirmed settlement names who confirmed it in settlement_grade.confirmed_by");
+  else if (sg.grade === "rail_anchored") {
+    const ev = p.evidence ?? {};
+    if (ev.kind !== "onchain" || !isStr(ev.chain) || !isStr(ev.tx_hash)) problems.push("a rail_anchored settlement gives the chain and the transaction in evidence (kind onchain, chain, tx_hash)");
+    else if (String(ev.tx_hash).toLowerCase() !== String(p.source?.id ?? "").toLowerCase()) problems.push("a rail_anchored settlement's evidence.tx_hash is the payment's own source.id");
+  }
+  return { grade: problems.length ? "self_reported" : sg.grade, stated: true, ok: problems.length === 0, problems };
+}
+// Counts by grade, and the outflows below a grade the checker asks for (counted as self_reported where a claim fails).
+export function settlementSummary(payloads, minGrade = null) {
+  const counts = Object.fromEntries(SETTLEMENT_GRADES.map((g) => [g, 0]));
+  const below = [];
+  for (const p of payloads) {
+    const c = checkSettlementGrade(p);
+    counts[c.grade]++;
+    if (minGrade && (p?.direction ?? "outflow") === "outflow" && settlementGradeRank(c.grade) < settlementGradeRank(minGrade))
+      below.push({ record_id: p?.record_id, grade: c.grade, amount_minor: p?.amount_minor, currency: p?.currency });
+  }
+  return { counts, min_grade: minGrade, below };
+}
 
 // ---- 5.1 consent rules a checker works out for itself (RFC 0002) ---------------------------------------
 // A record says whether its payment kept to its intent (consent.within_consent and consent.checks). A checker does
@@ -912,6 +954,12 @@ export function verifyPackage(read, opts = {}) {
       }
     }
   }
+  // RFC 0009 (proposed): a record claims no firmer settlement grade than its facts show (rule G1).
+  for (const r of records) {
+    const g = checkSettlementGrade(r.payload);
+    if (g.stated) check(`record ${r.payload?.record_id} claims only the settlement grade its facts show (rule G1)`, g.ok, g.problems.join("; "));
+  }
+  if (opts.minGrade !== undefined && opts.minGrade !== null && !SETTLEMENT_GRADES.includes(opts.minGrade)) throw new Error(`minGrade is one of ${SETTLEMENT_GRADES.join(", ")}`);
   const set = checkRecordSet(records.map((r) => r.payload ?? {}));
   check("no record ID holds two different records, and no payment has two records of one version", set.ok, set.problems.join("; "));
 
@@ -1073,5 +1121,6 @@ export function verifyPackage(read, opts = {}) {
     passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results,
     consent: { ok: consent.violations.length === 0, violations: consent.violations, unverified: consent.unverified, no_intent: consent.no_intent },
     periods: { statements: allStatements.filter((x) => !replacedAll.has(payloadSha256(x.payload ?? {}))).length, findings: closing.findings },
-    key_windows: { findings: windowFindings, anchors, tsa_certs: tsaCerts.length } };
+    key_windows: { findings: windowFindings, anchors, tsa_certs: tsaCerts.length },
+    settlement: settlementSummary(currentVersions(records.map((r) => r.payload ?? {})), opts.minGrade ?? null) };
 }

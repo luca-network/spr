@@ -53,7 +53,9 @@ export interface PackageCheck { kind: "book" | "package"; ok: boolean; trust: "e
   /** RFC 0003 (proposed): how many period statements the package holds, and those not closed by a closing key (rule P7). */
   periods: { statements: number; findings: ClosingFinding[] };
   /** RFC 0008 (proposed): seals that carry no weight under their key's window, and every anchor met. */
-  key_windows: { findings: KeyWindowFinding[]; anchors: (AnchorCheck & { what: string; key_id: string })[]; tsa_certs: number } }
+  key_windows: { findings: KeyWindowFinding[]; anchors: (AnchorCheck & { what: string; key_id: string })[]; tsa_certs: number };
+  /** RFC 0009 (proposed): the current records by settlement grade, and the outflows below minGrade. */
+  settlement: { counts: Record<"self_reported" | "rail_confirmed" | "rail_anchored", number>; min_grade: string | null; below: { record_id: string; grade: string; amount_minor: number; currency: string }[] } }
 export declare const KEY_ROTATION_SCHEMA: "luca.key-rotation/0.1";
 export declare function checkKeyHandover(row: any, keys: Map<string, any> | Record<string, any>): { ok: boolean; detail: string };
 export declare const PACKAGE_FILES: string[];
@@ -63,7 +65,18 @@ export declare function verifyPackage(read: (name: string) => Buffer | null, opt
   /** RFC 0008 (proposed): the time-stamp authority certificates you trust, PEM or DER or X509Certificate. Without them no anchor proves a time. */
   tsaCerts?: (string | Buffer | import("node:crypto").X509Certificate)[];
   /** RFC 0008 (proposed): the company's published keys document, from its own domain. Its windows replace the package's own; its keys are the expected keys unless expectedKeys is given. */
-  keysDocument?: { entity: string; keys: any[] } | null }): PackageCheck;
+  keysDocument?: { entity: string; keys: any[] } | null;
+  /** RFC 0009 (proposed): list outflows below this settlement grade in settlement.below. */
+  minGrade?: SettlementGrade | null }): PackageCheck;
+
+// ---- RFC 0009 (proposed): settlement grade ----
+export type SettlementGrade = "self_reported" | "rail_confirmed" | "rail_anchored";
+export declare const SETTLEMENT_GRADES: SettlementGrade[];
+export declare function settlementGradeRank(g: SettlementGrade | null | undefined): number;
+/** The grade a record's facts support (self_reported where it states none or its claim fails), and any problems with its claim (rule G1). */
+export declare function checkSettlementGrade(payload: any): { grade: SettlementGrade; stated: boolean; ok: boolean; problems: string[] };
+export declare function settlementSummary(payloads: any[], minGrade?: SettlementGrade | null): PackageCheck["settlement"];
+export declare function settlementLine(st: PackageCheck["settlement"] | null | undefined): string | null;
 
 // ---- RFC 0008 (proposed): key windows and time anchors ----
 export type AnchorOutcome = "absent" | "binding_failed" | "tsa_not_checked" | "tsa_invalid" | "verified";

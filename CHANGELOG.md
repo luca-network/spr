@@ -2,6 +2,17 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## 0.5.0 (December 2026)
+
+**New (RFC 0009, open for comment)**
+- **Settlement grade.** A record may state how firm its evidence that the money moved is: `settlement_grade` with `self_reported`, `rail_confirmed` (naming who confirmed it in `confirmed_by`) or `rail_anchored` (its own transaction on a public chain, in `evidence`). A record that claims more than it shows fails the package (rule G1); one with no grade is `self_reported`. `checkSettlementGrade` and `settlementSummary` (Python: `check_settlement_grade`, `settlement_summary`).
+- **The checkers count records by grade,** and with `--min-grade` (`minGrade`, Python `min_grade`) list the outflows below it and exit with 3 when there are any.
+- **A book writes the grade it can show:** `rail_anchored` when the evidence is the payment's own transaction on a named chain (`evidence_type: "onchain"` with `network`), `rail_confirmed` when you pass `confirmed_by`. Otherwise nothing is written.
+- RFC 0009's vectors are in `proposed.json`: ten records, five of them claims that must fail.
+
+**Changed**
+- Wording in section 3 of the spec: the key ID example names "the key whose Ed25519 seed is…".
+
 ## 0.4.0 (December 2026)
 
 **New (RFC 0008, open for comment)**

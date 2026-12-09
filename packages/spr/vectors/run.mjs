@@ -117,5 +117,10 @@ export function runVectors(v) {
     same(`key window: ${c.name}: carries weight`, w.weight, c.weight);
     same(`key window: ${c.name}: on what`, w.basis, c.basis);
   }
+  // RFC 0009 (proposed): settlement grade.
+  for (const c of v.settlement_grade_cases ?? []) {
+    const g = L.checkSettlementGrade(c.record);
+    check(`settlement grade: ${c.name}`, g.grade === c.grade && g.ok === c.ok, `got ${g.grade} (${g.ok ? "ok" : g.problems.join("; ")})`);
+  }
   return { spec: v.spec, passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
 }
