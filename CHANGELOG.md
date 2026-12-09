@@ -2,12 +2,20 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
-## Repository changes since 0.3.4
+## 0.4.0 (December 2026)
 
-These change the repository's tests and tooling. The published packages are unchanged.
+**New (RFC 0008, open for comment)**
+- **Key windows.** A published key may carry `not_before`, `retired_at`, and `revoked_at` with a `revocation_reason`, and its Ed25519 JWK in `jwk`. A seal carries weight only when the time of what it sealed falls inside its key's window; a good handover also ends the earlier key's window. Seals that carry no weight are listed under "Key windows (RFC 0008, proposed)" and counted; `--key-windows` (Python too) exits with 3 when there are any. `checkKeyWindow`, `sealWeight` and `payloadTimeOf` (Python: `check_key_window`, `seal_weight`, `payload_time_of`).
+- **Time anchors.** A sealed row may carry `anchor`, an RFC 3161 time-stamp token over its payload hash. `checkTimeAnchor` (Python: `check_time_anchor`) reads it as `absent`, `binding_failed`, `tsa_not_checked`, `tsa_invalid` or `verified`, and proves a time only under a time-stamp authority certificate you give with `--tsa-cert` (`tsaCerts`, Python `tsa_certs`). ECDSA, RSA and Ed25519 authorities, with ESSCertIDv2 or ESSCertID. A seal under a revoked key carries weight only with a verified anchor dated before the revocation. An anchor that does not bind its payload fails the package.
+- **The published key list.** `book.keysDocument()` (Python: `keys_document()`) returns the document to publish at `https://<your domain>/.well-known/spr-keys.json`, every key with its JWK, and a key handed over from retired at the handover. `--keys-document` (`keysDocument`, Python `keys_document`) checks a package against that list: its windows replace the package's own, and its keys are the expected keys unless `--key` is given. `buildKeysDocument` and `checkKeysDocument` (Python: `build_keys_document`, `check_keys_document`).
+- The spec states that a key ID is the SHA-256 of the base64 text of the key's DER, with a worked example, since hashing the DER bytes gives a different ID. Nothing about key IDs changes.
+- RFC 0008's vectors are in `proposed.json`: nine key rows and eleven anchored and unanchored cases, every anchor outcome among them.
 
+Every package any earlier version made gives the same answer: all the new members are optional.
+
+**Repository**
 - `ws` 8.23.0 for the repository's test dependencies, for a high advisory (GHSA-37g9-w4hg-h9qr) in the version `viem` brings in. 8.23.0 was published on 12 November.
-- RFC 0007, post-quantum seals, is open for comment.
+- RFC 0007, post-quantum seals, and RFC 0008, key windows and time anchors, are open for comment.
 
 ## 0.3.4 (December 2026)
 

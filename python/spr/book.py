@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from . import format as L
 
-SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.3.4"}
+SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.4.0"}
 RECORD_SCHEMA = "luca.record/0.7"
 INTENT_SCHEMA = "luca.intent/0.1"
 CLOCK_SKEW = timedelta(minutes=2)
@@ -1089,6 +1089,13 @@ class SprBook:
         return {"from": handover["from"], "to": handover["to"], "at": handover["at"], "key_file": self.key_file,
                 "next": "If Luca keeps this book, send it again: the handover registers the new key"}
 
+    def keys_document(self) -> dict:
+        """The book's keys as the document a company publishes at https://<its domain>/.well-known/spr-keys.json (RFC 0008,
+        proposed): every key it has sealed with, each with its JWK; a key handed over from is retired at the handover."""
+        rows = list(self.keyring.values())
+        retired = {k["rotation"]["payload"]["from"]: k["rotation"]["payload"]["at"] for k in rows if (k.get("rotation") or {}).get("payload", {}).get("from")}
+        return L.build_keys_document(self.entity, [{**k, "retired_at": retired[k["key_id"]]} if k["key_id"] in retired and not k.get("retired_at") else k for k in rows])
+
     def export_package(self, out_dir: str, overwrite: bool = False) -> dict:
         """An export never goes into the book's own folder, and never replaces an earlier export unless overwrite=True."""
         if os.path.realpath(out_dir) == os.path.realpath(self.dir):
@@ -1345,7 +1352,8 @@ def _luca_call(url: Optional[str], api_key: Optional[str], path: str, body: dict
         raise LucaError(e.code, detail.get("error") or f"Luca answered {e.code}", detail) from None
 
 
-def verify_folder(folder: str, expected_keys: Optional[list] = None, buyer_keys: Optional[list] = None, closing_keys: Optional[list] = None) -> dict:
+def verify_folder(folder: str, expected_keys: Optional[list] = None, buyer_keys: Optional[list] = None, closing_keys: Optional[list] = None,
+                  tsa_certs: Optional[list] = None, keys_document: Optional[dict] = None) -> dict:
     """Checks a package folder, reading only the package's own files, from inside the folder, and no links."""
     root = os.path.realpath(folder)
 
@@ -1362,4 +1370,4 @@ def verify_folder(folder: str, expected_keys: Optional[list] = None, buyer_keys:
             raise ValueError(f"{name} is outside the package folder")
         with open(real, "rb") as f:
             return f.read()
-    return L.verify_package(read, expected_keys, buyer_keys, closing_keys)
+    return L.verify_package(read, expected_keys, buyer_keys, closing_keys, tsa_certs, keys_document)

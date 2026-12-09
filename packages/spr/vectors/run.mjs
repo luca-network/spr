@@ -100,5 +100,22 @@ export function runVectors(v) {
     same(`closing: ${c.name}: periods not closed by a closing key`, r.findings.map((x) => `${x.from}..${x.to}`).sort().join(" "), [...c.findings].sort().join(" "));
     same(`closing: ${c.name}: sealed by a closing key, other than a statement`, r.misused.map((x) => x.what).sort().join(" "), [...c.misused].sort().join(" "));
   }
+  // RFC 0008 (proposed): key windows and time anchors. Each case names the key that sealed it, and the certificate the
+  // checker chose ("test", "other", or none).
+  for (const k of v.key_window_rows ?? []) {
+    const c = L.checkKeyWindow(k.row);
+    check(`key window row: ${k.name}`, c.ok === k.ok, c.problems.join("; ") || "it passed");
+  }
+  for (const c of v.key_window_cases ?? []) {
+    const key = v.key_window_keys[c.key];
+    const s = L.verifySeal(c.sealed.payload, c.sealed.seal, key.public_pem, key.algorithm);
+    check(`key window: ${c.name}: the seal is good`, s.ok);
+    const a = L.checkTimeAnchor(c.sealed.anchor, L.payloadSha256(c.sealed.payload), c.tsa_cert ? [v.tsa_certs[c.tsa_cert]] : []);
+    same(`key window: ${c.name}: anchor`, a.anchor, c.anchor);
+    same(`key window: ${c.name}: anchored time`, a.anchor_time ?? null, c.anchor_time);
+    const w = L.sealWeight({ key, time: L.payloadTimeOf(c.sealed.payload), anchor: a });
+    same(`key window: ${c.name}: carries weight`, w.weight, c.weight);
+    same(`key window: ${c.name}: on what`, w.basis, c.basis);
+  }
   return { spec: v.spec, passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
 }

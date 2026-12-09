@@ -51,13 +51,41 @@ export interface PackageCheck { kind: "book" | "package"; ok: boolean; trust: "e
   /** RFC 0002 (proposed): payments that break a consent rule, rules the facts in the package cannot settle, and outflows with no intent. */
   consent: { ok: boolean; violations: RuleFinding[]; unverified: RuleFinding[]; no_intent: string[] };
   /** RFC 0003 (proposed): how many period statements the package holds, and those not closed by a closing key (rule P7). */
-  periods: { statements: number; findings: ClosingFinding[] } }
+  periods: { statements: number; findings: ClosingFinding[] };
+  /** RFC 0008 (proposed): seals that carry no weight under their key's window, and every anchor met. */
+  key_windows: { findings: KeyWindowFinding[]; anchors: (AnchorCheck & { what: string; key_id: string })[]; tsa_certs: number } }
 export declare const KEY_ROTATION_SCHEMA: "luca.key-rotation/0.1";
 export declare function checkKeyHandover(row: any, keys: Map<string, any> | Record<string, any>): { ok: boolean; detail: string };
 export declare const PACKAGE_FILES: string[];
 export declare function checkRecordSet(payloads: any[]): { ok: boolean; problems: string[] };
 /** expectedKeys: the company's public keys (PEM) or key IDs, from the company itself. Without them the result is consistency only. */
-export declare function verifyPackage(read: (name: string) => Buffer | null, opts?: { expectedKeys?: string[]; buyerKeys?: string[]; /** Finance's public keys: every period statement must be sealed by one. */ closingKeys?: string[] }): PackageCheck;
+export declare function verifyPackage(read: (name: string) => Buffer | null, opts?: { expectedKeys?: string[]; buyerKeys?: string[]; /** Finance's public keys: every period statement must be sealed by one. */ closingKeys?: string[];
+  /** RFC 0008 (proposed): the time-stamp authority certificates you trust, PEM or DER or X509Certificate. Without them no anchor proves a time. */
+  tsaCerts?: (string | Buffer | import("node:crypto").X509Certificate)[];
+  /** RFC 0008 (proposed): the company's published keys document, from its own domain. Its windows replace the package's own; its keys are the expected keys unless expectedKeys is given. */
+  keysDocument?: { entity: string; keys: any[] } | null }): PackageCheck;
+
+// ---- RFC 0008 (proposed): key windows and time anchors ----
+export type AnchorOutcome = "absent" | "binding_failed" | "tsa_not_checked" | "tsa_invalid" | "verified";
+export interface AnchorCheck { anchor: AnchorOutcome; anchor_time?: string; tsa_cert_sha256?: string; detail?: string }
+export interface KeyWindowFinding { what: string; key_id: string; basis: "anchor" | "payload_time" | "none"; time: string | null; anchor: AnchorOutcome; detail: string }
+export interface TimeAnchor { type: "rfc3161"; hash_algorithm?: "sha256"; hashed?: "payload_sha256"; token_der_base64: string }
+export declare const KEY_REVOCATION_REASONS: ("key_compromise" | "superseded" | "cessation_of_operation" | "unspecified")[];
+export declare const ANCHOR_OUTCOMES: AnchorOutcome[];
+export declare const PAYLOAD_TIME_MEMBERS: Record<string, string>;
+export declare const KEYS_DOCUMENT_SCHEMA: "luca.keys/0.1";
+export declare const KEY_WINDOW_MEMBERS: ("not_before" | "retired_at" | "revoked_at" | "revocation_reason")[];
+/** The time a sealed payload states for itself (intent declared_at, record occurred_at, ...), or null. */
+export declare function payloadTimeOf(payload: any): string | null;
+export declare function keyJwkOf(key: string | import("node:crypto").KeyObject): { kty: "OKP"; crv: "Ed25519"; x: string };
+export declare function checkKeyWindow(row: any): { ok: boolean; problems: string[] };
+export declare function hasKeyWindow(row: any): boolean;
+/** The document to publish at https://<domain>/.well-known/spr-keys.json. */
+export declare function buildKeysDocument(doc: { entity: string; keys: any[] }): { schema: "luca.keys/0.1"; entity: string; keys: any[] };
+export declare function checkKeysDocument(doc: any): { ok: boolean; problems: string[] };
+export declare function checkTimeAnchor(anchor: TimeAnchor | null | undefined, payloadHash: string | null, tsaCerts?: (string | Buffer | import("node:crypto").X509Certificate)[]): AnchorCheck;
+export declare function sealWeight(args: { key: any; time?: string | null; anchor?: AnchorCheck; retiredBy?: string | null }): { weight: boolean; basis: "anchor" | "payload_time" | "none"; time: string | null; detail: string };
+export declare function keyWindowSummary(kw: PackageCheck["key_windows"] | null | undefined, strict?: boolean): string | null;
 
 // ---- RFC 0002 (proposed): consent rules a checker works out for itself ----
 export declare const CONSENT_SKEW_SECONDS: 120;
