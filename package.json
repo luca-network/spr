@@ -16,7 +16,7 @@
   "devDependencies": {
     "@x402/core": "2.31.0",
     "@x402/evm": "2.31.0",
-    "@x402/fetch": "2.31.0",
+    "@x402/fetch": "2.32.0",
     "viem": "2.57.20",
     "@openai/agents": "0.22.0",
     "@langchain/core": "1.4.1",
