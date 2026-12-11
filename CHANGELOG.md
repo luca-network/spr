@@ -5,6 +5,10 @@ Versions apply to all four packages together: `@luca-network/spr`, `@luca-networ
 ## Repository changes since 0.5.0
 
 - The README, SECURITY.md and the payee example no longer name version 0.1: the supported version is the latest release, as listed here. Nothing in the published packages changes.
+- **A failed x402 payment names its reason.** `withLuca` still returns the response with `res.luca.record` null. It now also sets `res.luca.failure`: `reason` (a sentence, taken from the facilitator's `errorReason` and `errorMessage` when the settlement header carries them), `code`, `http_status`, `error_reason`, `error_message`, `network` and `transaction`. The intent is withdrawn. A facilitator response with `success: false` and a transaction hash is still sealed as `pending`. A resource the seller did not charge for still has `status: "free"` and `failure: null`. A decline before signing still throws `PaymentDeclinedByLuca`.
+- **An opt-in chain check, off by default.** `verifyOnChain: true` (or `{ rpcUrl }` / `{ request }`) reads the settlement before sealing. On Base and Base Sepolia the amount is the USDC `Transfer` and the time is the block timestamp, and an intent nonce must show up in `AuthorizationUsed`. The record is then `rail_anchored`. A transfer that does not match is not sealed: `status` is `unverified`, and the intent stays open because the transaction may already be broadcast. With the option off, the quote and the sealing machine's clock are what get sealed, and no node is called. The offline checkers stay offline.
+- **`@x402` versions.** `@luca-network/spr-sdk` accepts `@x402/core`, `@x402/evm` and `@x402/fetch` together at **2.28.0 through 2.33.0**. The tests in this repository install 2.31.0. 2.33.0 is inside the range.
+- **Base Sepolia.** [`examples/base-sepolia`](examples/base-sepolia/README.md) walks through the faucet, the public facilitator at `https://x402.org/facilitator`, and a mock seller for when the faucet's captcha blocks a headless run.
 
 ## 0.5.0 (December 2026)
 

@@ -73,8 +73,15 @@ const pay = withLuca(book, { signer: account });
 const res = await pay("https://data.example/prices", {
   luca: { purpose: "Market data for the pricing model", max_amount_minor: 20000, currency: "USDC" },
 });
-res.luca.record;   // sealed, matched to its intent, bound on chain
+if (res.luca.status !== "paid") {
+  // The HTTP status and why, for example: 402 insufficient_funds: USDC balance is 0
+  console.error(res.status, res.luca.failure.reason);
+} else {
+  res.luca.record;   // sealed, matched to its intent, bound on chain
+}
 ```
+
+A walkthrough that starts from an empty wallet, including the Base Sepolia faucet and a local seller for when that faucet's captcha blocks you, is in [`examples/base-sepolia`](examples/base-sepolia/README.md).
 
 ## Check anything without Luca
 
