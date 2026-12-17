@@ -11,6 +11,8 @@ The SDK seals at the two moments that matter:
 
 Node.js 20 or later. The packages are ES modules: load them with `import`, not `require`.
 
+x402 is optional. When you use `withLuca`, install `@x402/core`, `@x402/evm` and `@x402/fetch` at the same version, plus `viem`. The supported range is **2.28.0 through 2.33.0**. This repository's tests install 2.31.0, which is the newest release that has passed the repository's 14-day dependency cooldown. 2.33.0 is the top of the range: a fresh install of an unbounded peer dependency resolves to it, and that version has paid a live endpoint on Base. 2.32.0 stops the client throwing when a payment option has no asset string. 2.33.0 finds a scheme registered for `eip155:*` on a network that also has another scheme; `withLuca` registers `eip155:*`. Versions above 2.33.0 are outside the range until this repository says otherwise.
+
 ## What the book checks
 
 The book runs on your machine and makes no call to Luca. Before and after each payment it checks the payment against the agent's declared intent: the cap, the expiry, and whether the intent was withdrawn.
@@ -45,7 +47,11 @@ const pay = withLuca(book, { signer: account });          // a viem account
 const res = await pay("https://data.example/prices", {
   luca: { purpose: "Market data for the pricing model", max_amount_minor: 20000, currency: "USDC" },
 });
-res.luca.record;   // { status: "recorded", binding: "bound", within_consent: true, ... }
+if (res.luca.status !== "paid") {
+  console.error(res.status, res.luca.failure.reason);   // 402 insufficient_funds: USDC balance is 0
+} else {
+  res.luca.record;   // { status: "recorded", binding: "bound", within_consent: true, ... }
+}
 ```
 
 Each call that carries `luca` options goes through these steps:
@@ -54,7 +60,17 @@ Each call that carries `luca` options goes through these steps:
 3. The payment is signed with the intent's nonce, with the signature expiring no later than the intent.
 4. The record is sealed.
 
-Sellers and facilitators change nothing. A call without `luca` options passes straight through.
+When the payment does not settle, the response comes back with `res.luca.record` null and `res.luca.failure` set. `failure.reason` is a sentence: the facilitator's `errorReason` and `errorMessage` when the `PAYMENT-RESPONSE` header carries them (such as `insufficient_funds`), otherwise the seller's challenge error or the response body. `failure.code` is `settlement_failed`, `payment_rejected` or `no_settlement_response`. `failure.http_status` is the status you would otherwise print next to a null record. The intent is withdrawn. A facilitator response with `success: false` and a transaction hash is sealed as `pending` (this is `settlement_pending` in x402). A call the seller did not charge for has `status: "free"` and `failure: null`. A decline before signing still throws `PaymentDeclinedByLuca`.
+
+`withLuca(book, { signer, verifyOnChain: true })` reads the settlement on Base (`eip155:8453`, `https://mainnet.base.org`) or Base Sepolia (`eip155:84532`, `https://sepolia.base.org`) before sealing. The amount sealed is the USDC `Transfer` from the payer to the payee, and the time is the block timestamp. When the payment was signed with the intent nonce, the transaction must contain `AuthorizationUsed` for that nonce. The record then carries `evidence.kind` `onchain` and settlement grade `rail_anchored` (RFC 0009, proposed). Pass `{ rpcUrl }` or `{ request }` for another node, or for any other `eip155` network, which has no public RPC of its own here.
+
+The check is off by default. With it off, a facilitator that omits `amount` (CDP does) leaves the record with the seller's quoted amount, and the time is the clock of the machine that sealed. No node is called, and a book sealed offline is unchanged. The offline checkers do not call a chain either: the seal proves who wrote the record, and a reader who wants to rely on the payment reads the transaction the record names.
+
+If the check cannot confirm the transfer, `status` is `unverified`, `record` is null, and `failure.reason` says what disagreed (`amount_mismatch`, `nonce_missing`, `receipt_pending`, `transaction_reverted`, and the others). The intent stays open, because the facilitator may already have broadcast a transaction. Look at `failure.transaction` before paying again.
+
+`verifyOnChainSettlement({ transaction, network, asset, payer, payee, nonce, value }, { rpcUrl })` runs the same check on its own, for a payment you seal with `book.seal` afterwards.
+
+Sellers and facilitators change nothing. A call without `luca` options passes straight through. A Base Sepolia walkthrough, from the faucet through a local seller, is in [`examples/base-sepolia`](../../examples/base-sepolia/README.md).
 
 ## MPP and AP2: checked before paying
 
