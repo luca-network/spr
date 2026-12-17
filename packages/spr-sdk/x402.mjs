@@ -16,7 +16,7 @@
 // verifyOnChain to read the USDC transfer and the block time before sealing. It is off by default, so a book
 // with no chain node seals exactly as before.
 //
-// Needs @x402/fetch, @x402/evm and @x402/core at the same version in >=2.28.0 <=2.33.0, and viem (peer dependencies).
+// Needs @x402/fetch, @x402/evm and @x402/core (peer dependency >=2.28.0) and viem. X402_VERSION_RANGE is what the tests cover.
 import { getAddress } from "viem";
 import { ExactEvmScheme, authorizationTypes, findDefaultAsset } from "@x402/evm";
 import { wrapFetchWithPaymentFromConfig, decodePaymentResponseHeader } from "@x402/fetch";

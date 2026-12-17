@@ -252,7 +252,7 @@ test("the Base Sepolia mock seller, the path that needs no faucet, seals a bound
   }
 });
 
-test("the @x402 peer range is 2.28.0 through 2.33.0 and contains the version the tests install", () => {
+test("the @x402 peers are an open lower bound, and the tested range contains the version the tests install", () => {
   const sdk = JSON.parse(readFileSync(new URL("../packages/spr-sdk/package.json", import.meta.url), "utf8"));
   const root = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const cmp = (v, w) => {
@@ -261,7 +261,7 @@ test("the @x402 peer range is 2.28.0 through 2.33.0 and contains the version the
   };
   assert.equal(X402_VERSION_RANGE, ">=2.28.0 <=2.33.0");
   for (const name of ["@x402/core", "@x402/evm", "@x402/fetch"]) {
-    assert.equal(sdk.peerDependencies[name], X402_VERSION_RANGE);
+    assert.equal(sdk.peerDependencies[name], ">=2.28.0");
     const pinned = root.devDependencies[name];
     assert.ok(cmp(pinned, "2.28.0") >= 0 && cmp(pinned, "2.33.0") <= 0, pinned);
   }
