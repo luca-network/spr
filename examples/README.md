@@ -25,3 +25,4 @@ Two short scripts that use the SDKs directly, in a temporary folder:
 |---|---|
 | A payee the intent doesn't name is declined before paying, and so is the same invoice paid twice (JavaScript) | [`payee_and_duplicate_checks.mjs`](payee_and_duplicate_checks.mjs) |
 | A merchant records the buyer's sealed intent and authentication, and writes one payment's dispute evidence (Python) | [`merchant_dispute_pack.py`](merchant_dispute_pack.py) |
+| Base Sepolia from scratch: the faucet, the public facilitator, and a mock seller for when the faucet's captcha blocks you | [`base-sepolia/`](base-sepolia/README.md) |

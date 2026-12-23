@@ -10,7 +10,7 @@ Use SPR when an agent pays for something (x402, Stripe, cards or other rails) an
 - [MCP server](https://github.com/luca-network/spr/blob/main/packages/spr-mcp/README.md): `npx -y @luca-network/spr-mcp`, its tools and settings
 - [JavaScript SDK](https://github.com/luca-network/spr/blob/main/packages/spr-sdk/README.md): `@luca-network/spr-sdk`, including `withLuca(fetch)` for x402
 - [Python SDK](https://github.com/luca-network/spr/blob/main/python/README.md): `pip install spr-sdk`
-- [Examples](https://github.com/luca-network/spr/tree/main/examples): CrewAI, Microsoft Agent Framework, Google ADK, Claude Agent SDK
+- [Examples](https://github.com/luca-network/spr/tree/main/examples): CrewAI, Microsoft Agent Framework, Google ADK, Claude Agent SDK, and a Base Sepolia walkthrough
 
 ## Tools an agent calls
 
