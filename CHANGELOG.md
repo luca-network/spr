@@ -2,7 +2,9 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
-## Repository changes since 0.5.0
+## 0.6.0 (December 2026)
+
+The x402 changes in this release were contributed by LVL (lvl X, Inc.) in pull request #41, from the first live SPR payment by an outside party, on Base mainnet.
 
 - The README, SECURITY.md and the payee example no longer name version 0.1: the supported version is the latest release, as listed here. Nothing in the published packages changes.
 - **A failed x402 payment names its reason.** `withLuca` still returns the response with `res.luca.record` null. It now also sets `res.luca.failure`: `reason` (a sentence, taken from the facilitator's `errorReason` and `errorMessage` when the settlement header carries them), `code`, `http_status`, `error_reason`, `error_message`, `network` and `transaction`. The intent is withdrawn. A facilitator response with `success: false` and a transaction hash is still sealed as `pending`. A resource the seller did not charge for still has `status: "free"` and `failure: null`. A decline before signing still throws `PaymentDeclinedByLuca`.

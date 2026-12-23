@@ -245,7 +245,8 @@ test("the Base Sepolia mock seller, the path that needs no faucet, seals a bound
     pay.stderr.on("data", (c) => { err += c; });
     const code = await new Promise((resolve) => pay.on("close", resolve));
     assert.equal(code, 0, err || out);
-    assert.match(out, /bound true/);
+    // A terminal that shows colors passes FORCE_COLOR to the example, so its output is read without color codes.
+    assert.match(out.replace(/\x1b\[[0-9;]*m/g, ""), /bound true/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     rmSync(dir, { recursive: true, force: true });
