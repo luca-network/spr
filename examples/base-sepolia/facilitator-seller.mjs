@@ -75,8 +75,10 @@ export async function startFacilitatorSeller({ payTo, port = 0, facilitatorUrl =
       res.writeHead(200, headers);
       res.end(JSON.stringify({ weather: "sunny", temperature: 70 }));
     } catch (e) {
+      // The detail stays in this console; the caller is told only that settlement failed.
+      console.error("facilitator seller:", e);
       res.writeHead(502, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: String(e?.message ?? e).slice(0, 300) }));
+      res.end(JSON.stringify({ error: "The seller could not reach the facilitator or settle the payment. See the seller's console for the reason." }));
     }
   });
   await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));

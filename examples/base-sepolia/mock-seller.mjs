@@ -69,8 +69,10 @@ export function startMockSeller({ port = 0, price = PRICE, payTo } = {}) {
       res.writeHead(paid.status, headers);
       res.end(Buffer.from(await paid.arrayBuffer()));
     } catch (e) {
+      // The detail stays in this console; the caller is told only that the seller failed.
+      console.error("mock seller:", e);
       res.writeHead(500, { "content-type": "text/plain" });
-      res.end(String(e?.message ?? e));
+      res.end("The mock seller could not complete the request. See its console for the reason.");
     }
   });
   return new Promise((resolve) => {
