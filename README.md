@@ -10,6 +10,8 @@ npx -y @luca-network/spr-mcp
 
 Free and open: Apache-2.0, with a royalty-free patent commitment ([`PATENTS.md`](PATENTS.md)).
 
+Hosted Luca runs on records in this format and adds the controls, matching, posting and audit work finance teams need. For a pilot, write to hello@luca.network.
+
 ## Use it from your AI tool
 
 Every setup below runs the same MCP server on your machine. Set `SPR_AGENT_ID` (your agent) and `SPR_ENTITY` (the company it pays for); records go to `SPR_DIR`.

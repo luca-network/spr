@@ -2,6 +2,13 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## 0.6.1 (December 2026)
+
+- **The intent cap counts every payment under the intent.** `check_payment` and `record_settlement` (JavaScript and Python) now count the payments already recorded under the intent and the approvals given under it that are not yet paid. Before, each payment was compared with the cap on its own, so three payments of 50.00 each passed a 50.00 cap. A check asked again counts as the same payment only with the same nonce or `invoice_ref`, the same amount and the same payee, and only until that payment is recorded. A recorded payment counts only the payments made before it, so a book's earlier answers do not change. The decline names what is already paid and approved.
+- **The settlement network on a record.** A record may carry `settlement_network`, the network the payment settled on as a CAIP-2 chain identifier (`eip155:8453` for Base). `withLuca` writes it on every x402 record, and `record_settlement` takes it as `settlement_network`, or from the evidence's network where that is in CAIP-2 form; a name in another form is refused. `checkSettlementNetwork` (Python: `check_settlement_network`) checks it, and `vectors.json` has seven `settlement_networks` cases, three of them must-fail. Older checkers keep the member, so books written by 0.6.0 and 0.6.1 open in each other.
+- **A checker for UCP intent references.** `@luca-network/spr/ucp` (Python: `spr.ucp`) checks an Order's `intent_reference` under the scheme `network.luca.spr.intent-nonce.1` against the sealed intent, its sequence number, the company's public key and any sealed withdrawals, and reports three results: the reference, whether the intent was in force when the Checkout completed, and whether the order was within the intent's limits. `intentReferenceFor` makes the reference. The 19 published vectors are in `packages/spr/vectors/ucp-intent-reference.json` (also packed with the Python package), unchanged from https://luca.network/ucp/schemes/spr-intent-nonce/vectors.json.
+- SPEC.md section 9 names the checker's path in this repository.
+
 ## 0.6.0 (December 2026)
 
 The x402 changes in this release were contributed by LVL (lvl X, Inc.) in pull request #41, from the first live SPR payment by an outside party, on Base mainnet.

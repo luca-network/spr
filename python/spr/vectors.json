@@ -1177,5 +1177,177 @@
       ],
       "ok": false
     }
+  ],
+  "settlement_networks": [
+    {
+      "name": "no settlement network",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01"
+      },
+      "network": null,
+      "ok": true
+    },
+    {
+      "name": "Base",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "settlement_network": "eip155:8453",
+        "evidence": {
+          "network": "eip155:8453"
+        }
+      },
+      "network": "eip155:8453",
+      "ok": true
+    },
+    {
+      "name": "Base Sepolia, evidence naming the chain in another form",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "settlement_network": "eip155:84532",
+        "evidence": {
+          "kind": "onchain",
+          "chain": "base-sepolia"
+        }
+      },
+      "network": "eip155:84532",
+      "ok": true
+    },
+    {
+      "name": "Solana",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "settlement_network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+      },
+      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      "ok": true
+    },
+    {
+      "name": "must fail: a chain name, not CAIP-2",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "settlement_network": "base"
+      },
+      "network": null,
+      "ok": false
+    },
+    {
+      "name": "must fail: upper case namespace",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "settlement_network": "EIP155:8453"
+      },
+      "network": null,
+      "ok": false
+    },
+    {
+      "name": "must fail: differs from the evidence",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-1a2b3c4d5e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "settlement_network": "eip155:8453",
+        "evidence": {
+          "network": "eip155:1"
+        }
+      },
+      "network": "eip155:8453",
+      "ok": false
+    }
   ]
 }

@@ -15,7 +15,7 @@ Use SPR when an agent pays for something (x402, Stripe, cards or other rails) an
 ## Tools an agent calls
 
 - `record_intent`: call first, just before paying, with the purpose and the most it may pay (amounts in minor units: cents, or 6 decimals for USDC)
-- `check_payment`: call before paying, with the payee taken from the payment request (`payee_id`) and any invoice number (`invoice_ref`); if it declines, do not pay
+- `check_payment`: call before paying, with the payee taken from the payment request (`payee_id`) and any invoice number (`invoice_ref`); if it declines, do not pay. The cap counts what is already paid and approved under the intent; to retry the same payment, ask again with the same nonce or `invoice_ref`, amount and payee
 - `record_settlement`: call after paying, with the rail's own reference and the time it settled
 - `cancel_intent`: withdraw an intent that will not be paid
 - `get_intent`, `list_intents`, `verify_record`, `list_records`, `get_record`, `export_package`: read and check the book (`list_intents` and `list_records` return pages with a `next_cursor`)
@@ -28,7 +28,7 @@ Use SPR when an agent pays for something (x402, Stripe, cards or other rails) an
 
 ## Hosted Luca
 
-SPR is free and runs on your machine; it records what the agent reports. Luca's hosted service also reads each payment from the rail, classifies it to your accounts, posts journal entries to QuickBooks Online, Xero, NetSuite or DualEntry, and accounts for AI vendor spend.
+SPR is free and runs on your machine; it records what the agent reports. Hosted Luca runs on records in this format and adds the controls, matching, posting and audit work finance teams need. For a pilot, write to hello@luca.network.
 
 - One read answers it all (what Luca does, ERPs, pricing, controls, and a live month-end close with evidence): https://sandbox.luca.network/evaluate/demo.json
 - MCP with no key: https://sandbox.luca.network/mcp/public

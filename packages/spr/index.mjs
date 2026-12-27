@@ -512,6 +512,22 @@ export function checkSettlementGrade(p) {
   }
   return { grade: problems.length ? "self_reported" : sg.grade, stated: true, ok: problems.length === 0, problems };
 }
+// The network a payment settled on (SPR 0.6.1), as a CAIP-2 chain identifier: eip155:8453 for Base, eip155:84532 for
+// Base Sepolia, solana:<genesis hash prefix> for Solana. A record MAY carry it as settlement_network. Where it is given
+// it is in CAIP-2 form, and it agrees with evidence.network and evidence.chain wherever those are in CAIP-2 form too.
+// A payment routed across chains names the chain the payee was paid on.
+export const CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
+export function checkSettlementNetwork(p) {
+  const n = p?.settlement_network;
+  if (n === undefined || n === null) return { network: null, ok: true, problems: [] };
+  if (typeof n !== "string" || !CAIP2.test(n)) return { network: null, ok: false, problems: ["settlement_network is a CAIP-2 chain identifier such as eip155:8453"] };
+  const problems = [];
+  for (const f of ["network", "chain"]) {
+    const e = p.evidence?.[f];
+    if (typeof e === "string" && CAIP2.test(e) && e !== n) problems.push(`settlement_network ${n} differs from evidence.${f} ${e}`);
+  }
+  return { network: n, ok: problems.length === 0, problems };
+}
 // Counts by grade, and the outflows below a grade the checker asks for (counted as self_reported where a claim fails).
 export function settlementSummary(payloads, minGrade = null) {
   const counts = Object.fromEntries(SETTLEMENT_GRADES.map((g) => [g, 0]));

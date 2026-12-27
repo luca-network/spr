@@ -150,6 +150,7 @@ A record MAY carry any other member. Luca's records carry, among others:
 - the mandate check, the match to the intent and the consent check (declared before payment, before expiry, not withdrawn, within the cap, and the binding status);
 - the rail's own authorization;
 - the merchant's order ID, the payment processor's transaction ID and the invoice paid (`payment_refs`);
+- the network the payment settled on (`settlement_network`), as a CAIP-2 chain identifier such as `eip155:8453` for Base. Where it is given it is in CAIP-2 form, and it agrees with `evidence.network` and `evidence.chain` wherever those are in CAIP-2 form too. A payment routed across chains names the chain the payee was paid on. The vectors' `settlement_networks` cases cover it, and a reader that does not know the member keeps it like any other;
 - at a merchant, the buyer's own sealed intent (`buyer_intent`: its ID, payload hash, the buyer's key ID, and the checks of the payment against it) and how the buyer authenticated at checkout (`buyer_authentication`: `method`, one of `3ds`, `passkey`, `network_token`, `otp`, `agent_mandate` or `other`, with its `result`, and optionally its `reference`, `eci`, `provider`, `sha256` of the evidence kept elsewhere, and `at`);
 - the classification to nature, function and account, with US GAAP and IFRS elements and the tax view;
 - FX, intercompany, disputes, revenue recognition, and the delivered terms compared with those declared.
@@ -265,7 +266,7 @@ The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open fo
 Run them against this library with:
 
 ```
-node lib/spr/bin/spr-verify.mjs --vectors
+node packages/spr/bin/spr-verify.mjs --vectors
 ```
 
 ## 10. Versions

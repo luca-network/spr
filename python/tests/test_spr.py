@@ -448,6 +448,46 @@ class PayeeAndDuplicates(unittest.TestCase):
             self.assertEqual(book.check_payment(amount_minor=100, currency="USD", intent_id=i3["intent_id"])["decision"], "decline")
 
 
+class IntentCap(unittest.TestCase):
+    def test_cap_counts_paid_and_approved_and_a_retry_once(self):
+        from datetime import timedelta
+        with tempfile.TemporaryDirectory() as d:
+            book = SprBook(dir=os.path.join(d, "book"), agent_id="agt_cap", entity="Example Co")
+            i = book.declare(purpose="Compute for the batch job", max_amount_minor=50000, currency="USD")
+            ck = lambda **k: book.check_payment(currency="USD", intent_id=i["intent_id"], payee_id="domain:gpu.example", **k)
+            self.assertEqual(ck(amount_minor=42000, invoice_ref="INV-1")["decision"], "approve")
+            second = ck(amount_minor=42000, invoice_ref="INV-2")
+            self.assertEqual(second["decision"], "decline")
+            self.assertTrue(any("0 already paid and 42000 approved under the intent" in r for r in second["reasons"]), second["reasons"])
+            self.assertEqual(ck(amount_minor=42000, invoice_ref="INV-1")["decision"], "approve")
+            self.assertEqual(ck(amount_minor=41000, invoice_ref="INV-1")["decision"], "decline")
+            j = book.declare(purpose="Data", max_amount_minor=5000, currency="USD")
+            self.assertEqual(book.check_payment(amount_minor=5000, currency="USD", intent_id=j["intent_id"])["decision"], "approve")
+            self.assertEqual(book.check_payment(amount_minor=5000, currency="USD", intent_id=j["intent_id"])["decision"], "decline")
+            base = datetime.now(timezone.utc)
+            t = lambda s: (base + timedelta(seconds=s)).isoformat().replace("+00:00", "Z")
+            book.seal(rail="stripe", source_id="pi_cap1", amount_minor=42000, currency="USD", occurred_at=t(0), intent_id=i["intent_id"],
+                      counterparty_id="domain:gpu.example", invoice_ref="INV-1")
+            self.assertEqual(ck(amount_minor=8000, invoice_ref="INV-3")["decision"], "approve")
+            self.assertEqual(ck(amount_minor=42000, invoice_ref="INV-1")["decision"], "decline")
+            k = book.declare(purpose="Three payments", max_amount_minor=5000, currency="USD")
+            got = [book.seal(rail="stripe", source_id=f"pi_k{n}", amount_minor=2000, currency="USD", occurred_at=t(n), intent_id=k["intent_id"])["within_consent"]
+                   for n in (1, 2, 3)]
+            self.assertEqual(got, [True, True, False])
+            again = book.seal(rail="stripe", source_id="pi_k1", amount_minor=2000, currency="USD", occurred_at=t(1), intent_id=k["intent_id"])
+            self.assertEqual(again["status"], "unchanged")
+
+    def test_settlement_network(self):
+        with tempfile.TemporaryDirectory() as d:
+            book = SprBook(dir=os.path.join(d, "book"), agent_id="agt_net", entity="Example Co")
+            tx = "0x" + "34" * 32
+            book.seal(rail="x402", source_id=tx, amount_minor=100, currency="USDC", network="eip155:8453", evidence_type="onchain")
+            self.assertEqual(book.records[-1]["payload"]["settlement_network"], "eip155:8453")
+            self.assertTrue(spr.check_settlement_network(book.records[-1]["payload"])["ok"])
+            with self.assertRaises(ValueError):
+                book.seal(rail="x402", source_id="0x" + "56" * 32, amount_minor=100, currency="USDC", settlement_network="base")
+
+
 class DisputePack(unittest.TestCase):
     def test_buyer_intent_authentication_and_the_dispute_pack(self):
         from spr import verify_folder
