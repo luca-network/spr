@@ -130,3 +130,7 @@ export declare function periodTotals(payloads: any[]): PeriodStatement["totals"]
 export declare function buildPeriod(opts: { entity: string; from: string; to: string; timeZone?: string; records: any[]; previous?: PeriodStatement | null; closedAt: string; producer?: unknown; supersedes?: PeriodStatement | null }): PeriodStatement;
 export declare function checkPeriod(period: unknown, records?: any[]): { ok: boolean; problems: { rule: string; name: string; detail: string }[] };
 export declare function checkPeriodChain(periods?: PeriodStatement[]): { ok: boolean; problems: { rule: string; name: string; detail: string }[] };
+
+// The network a payment settled on (SPR 0.6.1), as a CAIP-2 chain identifier such as eip155:8453.
+export declare const CAIP2: RegExp;
+export declare function checkSettlementNetwork(p: unknown): { network: string | null; ok: boolean; problems: string[] };

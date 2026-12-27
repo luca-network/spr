@@ -1461,6 +1461,27 @@ def verify_package(read: Callable[[str], Optional[bytes]], expected_keys: Option
 
 
 # ---- the vectors -----------------------------------------------------------------------------------------
+# The network a payment settled on (SPR 0.6.1), as a CAIP-2 chain identifier: eip155:8453 for Base. A record MAY carry
+# it as settlement_network; where given it is in CAIP-2 form and agrees with evidence.network and evidence.chain
+# wherever those are in CAIP-2 form too. A payment routed across chains names the chain the payee was paid on.
+CAIP2 = re.compile(r"[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}")
+
+
+def check_settlement_network(p) -> dict:
+    n = (p or {}).get("settlement_network")
+    if n is None:
+        return {"network": None, "ok": True, "problems": []}
+    if not isinstance(n, str) or not CAIP2.fullmatch(n):
+        return {"network": None, "ok": False, "problems": ["settlement_network is a CAIP-2 chain identifier such as eip155:8453"]}
+    problems = []
+    ev = p.get("evidence") if isinstance(p.get("evidence"), dict) else {}
+    for f in ("network", "chain"):
+        e = ev.get(f)
+        if isinstance(e, str) and CAIP2.fullmatch(e) and e != n:
+            problems.append(f"settlement_network {n} differs from evidence.{f} {e}")
+    return {"network": n, "ok": not problems, "problems": problems}
+
+
 def run_vectors(v: dict) -> dict:
     results = []
     def check(what, ok, detail=""):
@@ -1520,6 +1541,9 @@ def run_vectors(v: dict) -> dict:
     for r in v.get("record_sets", []):
         c = check_record_set(r["records"])
         check(f"record set: {r['name']}", c["ok"] == r["ok"], "; ".join(c["problems"]) or "it passed")
+    for c in v.get("settlement_networks", []):
+        g = check_settlement_network(c["record"])
+        check(f"settlement network: {c['name']}", g["ok"] == c["ok"] and g["network"] == c["network"], "; ".join(g["problems"]) or "it passed")
     for k in v.get("key_handovers", []):
         c = check_key_handover(k["key"], {x["key_id"]: x for x in k["keys"]})
         check(f"key handover: {k['name']}", c["ok"] == k["ok"], c["detail"] or "it passed")

@@ -1,0 +1,918 @@
+{
+  "scheme": "network.luca.spr.intent-nonce.1",
+  "spec": "https://luca.network/ucp/schemes/spr-intent-nonce/",
+  "format": "spr/draft-1",
+  "keys": {
+    "company": {
+      "seed_hex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+      "key_id": "ed25519:a00579fb9f411e66",
+      "public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+    },
+    "other": {
+      "seed_hex": "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+      "key_id": "ed25519:df45109f9d243cdb",
+      "public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAPUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=\n-----END PUBLIC KEY-----\n"
+    }
+  },
+  "intent_payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+  "vectors": [
+    {
+      "id": "S01",
+      "name": "matches, in force, within limits",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "within_limits"
+      }
+    },
+    {
+      "id": "S02",
+      "name": "a later purchase under the same standing intent (sequence 2)",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xea517519bfdb9dc682de2da3bcaf71589c72829f3cb7f971e0f3ea1739a55351"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 2,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "within_limits"
+      }
+    },
+    {
+      "id": "S03",
+      "name": "value re-encoded in upper case",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xBBB6F47EC85DE4A7431875753A882B74C85CDAEBC7AB6F7C78857A8EE859F097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "malformed",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S04",
+      "name": "value without its 0x prefix",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "bbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "malformed",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S05",
+      "name": "value for sequence 1, evidence names sequence 2",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0x2e7d8db9e236c7488f9634652e8377b2547d51a4dfd6caf0d100ee511b25cb63"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 2,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "mismatch",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S06",
+      "name": "value is the intent's payload hash, not its nonce",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0x9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "mismatch",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S07",
+      "name": "intent changed after sealing (cap raised)",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0x3c78580e55ca4de4811ce7576f29f72383a51812e0e997d27e3749a601265e97"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 5000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "seal_invalid",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S08",
+      "name": "intent sealed by a key other than the company's",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "h4cSE3OiHUKs0lI6krinv5tefSmgrpn+S5RhS7tlVC14aZHu1a961GssNfyhTeBWBpxQRTnt5zQGYRshZrbsCg==",
+              "key_id": "ed25519:df45109f9d243cdb",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "not_the_companys_key",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S09",
+      "name": "another scheme identifier with the same value",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.2",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "scheme_not_this",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S10",
+      "name": "no record produced",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": null,
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "record_not_produced",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S11",
+      "name": "sequence number not given",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "seq_missing",
+        "in_force_check": "not_evaluated",
+        "coverage_check": "not_evaluated"
+      }
+    },
+    {
+      "id": "S12",
+      "name": "matches, but the Checkout completed after the intent expired",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-04-02T10:00:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "expired",
+        "coverage_check": "within_limits"
+      }
+    },
+    {
+      "id": "S13",
+      "name": "matches, but the intent was withdrawn before completion",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n",
+          "withdrawals": [
+            {
+              "payload": {
+                "schema": "luca.intent-cancellation/0.1",
+                "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+                "intent_payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+                "cancelled_at": "2027-01-10T09:00:00Z",
+                "reason": "Supplier changed"
+              },
+              "seal": {
+                "payload_sha256": "e759c5ff3ce75b73a99ea956ac1661ee25fc6efe3681d29840c37d5df386bb5b",
+                "signature": "2R8aGCuJMNtxmdAu/Z5oI5SrkeOKRBOPD6+/DoO9n8KTcGfVDO4fwKlhPo9cU1pP4HjCrXdEOQSGSce4Y+TzDQ==",
+                "key_id": "ed25519:a00579fb9f411e66",
+                "algorithm": "ed25519"
+              }
+            }
+          ]
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "withdrawn",
+        "coverage_check": "within_limits"
+      }
+    },
+    {
+      "id": "S14",
+      "name": "matches, withdrawn only after completion",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n",
+          "withdrawals": [
+            {
+              "payload": {
+                "schema": "luca.intent-cancellation/0.1",
+                "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+                "intent_payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+                "cancelled_at": "2027-01-20T09:00:00Z",
+                "reason": "Supplier changed"
+              },
+              "seal": {
+                "payload_sha256": "1c840ff2499e33db95335b2fa77f5fa57481006c9cd398cee2ee8ce5ba3300cd",
+                "signature": "Wk4uCcCPb+DbJB04KrFpu2wMi7k8Jmq/ZNDCm1Dt/6+Mfbzwyfk0hvMKq5gJuP5bqvV194ZaEa6X/xSiMRevDw==",
+                "key_id": "ed25519:a00579fb9f411e66",
+                "algorithm": "ed25519"
+              }
+            }
+          ]
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "within_limits"
+      }
+    },
+    {
+      "id": "S15",
+      "name": "matches, a withdrawal not sealed by the company is ignored",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n",
+          "withdrawals": [
+            {
+              "payload": {
+                "schema": "luca.intent-cancellation/0.1",
+                "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+                "intent_payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+                "cancelled_at": "2027-01-10T09:00:00Z",
+                "reason": "Supplier changed"
+              },
+              "seal": {
+                "payload_sha256": "e759c5ff3ce75b73a99ea956ac1661ee25fc6efe3681d29840c37d5df386bb5b",
+                "signature": "+JqjhYv6EDShedxd1qQVzNQS+QkxMVhVWZLw3+/7vr/SRED+3GLA4jl7Zm5J+0ycvvgiiTlNphSmMH7SLOhQCQ==",
+                "key_id": "ed25519:df45109f9d243cdb",
+                "algorithm": "ed25519"
+              }
+            }
+          ]
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "within_limits"
+      }
+    },
+    {
+      "id": "S16",
+      "name": "matches, but the amount is above the cap",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 2150000,
+          "currency": "USD",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "over_cap"
+      }
+    },
+    {
+      "id": "S17",
+      "name": "matches, but the order is in another currency",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "EUR",
+          "payee": "domain:supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "currency_differs"
+      }
+    },
+    {
+      "id": "S18",
+      "name": "matches, but the order goes to another payee",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "completed_at": "2027-01-12T18:30:00Z",
+          "amount_minor": 1840000,
+          "currency": "USD",
+          "payee": "domain:other-supplier.example"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "in_force",
+        "coverage_check": "payee_differs"
+      }
+    },
+    {
+      "id": "S19",
+      "name": "matches, but the order gives no completion time",
+      "input": {
+        "reference": {
+          "scheme": "network.luca.spr.intent-nonce.1",
+          "value": "0xbbb6f47ec85de4a7431875753a882b74c85cdaebc7ab6f7c78857a8ee859f097"
+        },
+        "evidence": {
+          "intent": {
+            "payload": {
+              "schema": "luca.intent/0.1",
+              "intent_id": "int_7f3k9q2m4x8v1c6b0n5z",
+              "purpose": "Laptops for the design team, from one approved supplier",
+              "declared_at": "2027-01-05T16:00:00Z",
+              "expires_at": "2027-03-31T23:59:59Z",
+              "max_amount_minor": 2000000,
+              "currency": "USD",
+              "payee": {
+                "scheme": "domain",
+                "value": "supplier.example"
+              }
+            },
+            "seal": {
+              "payload_sha256": "9707c5bfd331644f9702c8c1b820fb135743eedfc56a5ef7b54ddee3deb9a1d1",
+              "signature": "Nn9AjUhs94HG+GMKE2gT66xY8aHP0CBAHJILwac8T675Y48F3D6ZCAB3y7/D06dm34sURhajfHwmcy0MdjS6Cw==",
+              "key_id": "ed25519:a00579fb9f411e66",
+              "algorithm": "ed25519"
+            }
+          },
+          "seq": 0,
+          "key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+        },
+        "order": {
+          "amount_minor": 1840000,
+          "currency": "USD"
+        }
+      },
+      "expect": {
+        "reference_check": "matched",
+        "in_force_check": "unresolved",
+        "coverage_check": "within_limits"
+      }
+    }
+  ]
+}

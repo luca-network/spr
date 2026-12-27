@@ -17,6 +17,8 @@ x402 is optional. When you use `withLuca`, install `@x402/core`, `@x402/evm` and
 
 The book runs on your machine and makes no call to Luca. Before and after each payment it checks the payment against the agent's declared intent: the cap, the expiry, and whether the intent was withdrawn.
 
+The cap covers everything under the intent. Payments already recorded under it count, and so do approvals given under it that are not yet paid, so three payments of 50.00 cannot each pass a 50.00 cap. A check asked again counts as the same payment only when it carries the same nonce or `invoice_ref`, the same amount and the same payee, and only until that payment is recorded. When a payment is recorded, only the payments made before it count, so recording a later one never changes an earlier record's answer.
+
 Before paying, `check_payment` also checks who is paid and whether it was paid already:
 
 - **The payee.** Give the intent a `payee_id` (`wallet:0x…`, `domain:data.example`) and a payment to anyone else is declined. The x402 wrapper checks the address the seller's payment request actually asks to be paid, before anything is signed, so a tampered request or a prompt-injected payee is refused.

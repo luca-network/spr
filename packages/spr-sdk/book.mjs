@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import * as L from "@luca-network/spr";
 
-export const SDK_PRODUCER = { name: "spr-sdk", version: "0.6.0" };
+export const SDK_PRODUCER = { name: "spr-sdk", version: "0.6.1" };
 const RECORD_SCHEMA = "luca.record/0.7";   // SPR section 6; the hosted service seals the same schema
 const INTENT_SCHEMA = "luca.intent/0.1";
 const INTENT_STATUSES = ["open", "matched", "expired", "withdrawn"];
@@ -49,6 +49,10 @@ function instant(value, what) {
 // What a local book's limits are: mandate.json is written by whoever keeps the book, so a check against it shows
 // the agent stayed inside limits the company's own folder declares. It is not authority granted by someone else.
 export const SELF_DECLARED = "self-declared";
+// What one payment or approval takes from an intent's cap.
+const spendOf = (x) => Math.abs(x.amount_minor ?? 0);
+const lowerOrNull = (v) => (typeof v === "string" && v ? v.toLowerCase() : null);
+const usedText = (u) => (u.used ? `; ${u.paid} already paid and ${u.open} approved under the intent` : "") + (u.repeatOf ? `; the same payment as ${u.repeatOf}, counted once` : "");
 const hex = (n) => randomBytes(n).toString("hex");
 function durationMs(s) {
   const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(s ?? "");
@@ -108,6 +112,17 @@ function evidenceOf(input) {
   const built = { kind: kind ?? "provider_reference", network, provider,
     ...(kind === "onchain" ? { chain: network, tx_hash: /^0x[0-9a-f]+$/i.test(input.source_id) ? input.source_id.toLowerCase() : input.source_id } : { reference: input.source_id }) };
   return { ...built, ...(input.evidence ?? {}) };
+}
+// The network the payment settled on, as a CAIP-2 chain identifier (SPR 0.6.1): the one given, else the evidence's
+// network or chain where that is in CAIP-2 form. A name that is not CAIP-2 is refused rather than sealed.
+function settlementNetworkOf(input) {
+  if (input.settlement_network !== undefined && input.settlement_network !== null) {
+    if (typeof input.settlement_network !== "string" || !L.CAIP2.test(input.settlement_network))
+      throw new Error(`settlement_network must be a CAIP-2 chain identifier such as eip155:8453, got ${input.settlement_network}`);
+    return input.settlement_network;
+  }
+  for (const v of [input.network, input.evidence?.network, input.evidence?.chain]) if (typeof v === "string" && L.CAIP2.test(v)) return v;
+  return null;
 }
 // The settlement grade a record can show (RFC 0009, proposed): rail_anchored where the evidence is the payment's own
 // transaction on a public chain, rail_confirmed where the caller names who confirmed it; otherwise none is written,
@@ -542,7 +557,7 @@ export class SprBook {
     const now = this.now();
     const currency = String(input.currency ?? "").toUpperCase();
     const i = this.intentFor(input.intent_id, input.nonce);
-    const consent = i ? this.consent(i, { at: now, amount: input.amount_minor, currency, nonce: input.nonce ?? null }) : null;
+    const consent = i ? this.consent(i, { at: now, amount: input.amount_minor, currency, nonce: input.nonce ?? null, use: { request: input } }) : null;
     const payee = payeeKey(input.payee_id);
     const m = this.mandateChecks(Math.abs(input.amount_minor), currency, now, payee);
     const intentPayee = i?.payload.payee ? payeeKey(i.payload.payee) : null;
@@ -596,6 +611,46 @@ export class SprBook {
   }
 
 
+  // What is already used under an intent's cap: payments recorded under it and approvals given under it that are not
+  // yet paid. A new check is the same payment as an earlier approval only with the same nonce or invoice reference,
+  // the same amount and the same payee, and only until that approval is paid. When recording a payment, only
+  // payments made before it count, so a later payment never changes an earlier record's answer.
+  useUnder(intentId, currency, { request = null, excludeKey = null, before = null } = {}) {
+    let paid = 0, open = 0, repeatOf = null;
+    const nonces = new Set(), invoices = new Set();
+    for (const row of this.current()) {
+      const r = row.payload;
+      if (r.intent?.intent_id !== intentId || r.direction === "inflow" || r.state === "refunded") continue;
+      const n = lowerOrNull(r.rail_authorization?.[0]?.reference ?? r.consent?.binding?.nonce ?? null);
+      if (n) nonces.add(n);
+      if (r.payment_refs?.invoice_ref) invoices.add(r.payment_refs.invoice_ref);
+      if (excludeKey && paymentKey(r) === excludeKey) continue;
+      if (before && !(Date.parse(r.occurred_at) < before.getTime() || (Date.parse(r.occurred_at) === before.getTime() && excludeKey && paymentKey(r) < excludeKey))) continue;
+      if (currency && String(r.currency).toUpperCase() !== currency) continue;
+      paid += spendOf(r);
+    }
+    const counted = new Set(), ids = new Set();
+    if (!before) for (const c of this.approvedChecks) {
+      if ((c.intent_id ?? null) !== intentId || ids.has(c.id)) continue;
+      ids.add(c.id);
+      const n = lowerOrNull(c.request?.nonce), inv = refText(c.request?.invoice_ref);
+      if ((n && nonces.has(n)) || (inv && invoices.has(inv))) continue;
+      // Approvals of the same payment (same reference, amount and payee) count once.
+      const same = (n || inv) ? `${n ?? ""}|${inv ?? ""}|${Math.abs(c.request?.amount_minor ?? 0)}|${payeeKey(c.request?.payee_id ?? null) ?? ""}` : null;
+      if (same && counted.has(same)) continue;
+      if (same) counted.add(same);
+      if (request && !repeatOf) {
+        const sameRef = (n && n === lowerOrNull(request.nonce)) || (inv && inv === refText(request.invoice_ref));
+        const sameAmount = Math.abs(c.request?.amount_minor ?? 0) === Math.abs(request.amount_minor ?? 0);
+        const samePayee = payeeKey(c.request?.payee_id ?? null) === payeeKey(request.payee_id ?? null);
+        if (sameRef && sameAmount && samePayee) { repeatOf = c.id; continue; }
+      }
+      if (currency && String(c.request?.currency ?? "").toUpperCase() !== currency) continue;
+      open += spendOf({ ...c.request, currency });
+    }
+    return { used: paid + open, paid, open, repeatOf };
+  }
+
   consent(i, p) {
     const ip = i.payload;
     const checks = [];
@@ -607,8 +662,10 @@ export class SprBook {
     if (ip.max_amount_minor !== null) {
       const authorized = Math.abs(p.amount);
       const comparable = !ip.currency || ip.currency === p.currency;
-      hard("within_intent_cap", comparable && authorized <= ip.max_amount_minor, comparable
-        ? `Cap ${ip.max_amount_minor}; paid ${authorized} (${p.currency} minor units)`
+      const use = this.useUnder(ip.intent_id, ip.currency ?? p.currency, p.use ?? {});
+      const already = use.used;
+      hard("within_intent_cap", comparable && already + authorized <= ip.max_amount_minor, comparable
+        ? `Cap ${ip.max_amount_minor}; paid ${authorized} (${p.currency} minor units)${usedText(use)}`
         : `Paid in ${p.currency}, which cannot be compared with the ${ip.currency} cap here`);
     }
     const expected = L.intentNonce(i.seal.payload_sha256);
@@ -644,17 +701,19 @@ export class SprBook {
     if (input.intent_id && !i) throw new Error(`No intent ${input.intent_id} in this book`);
     const direction = input.direction ?? "outflow";
     const refs = paymentRefsOf(input, earlier?.payload);
+    const network = settlementNetworkOf(input);
     // At a merchant: the buyer's own sealed intent, checked with the buyer's key, and how the buyer authenticated.
     const buyer = input.buyer_intent ? this.buyerIntentOf(input.buyer_intent, input.buyer_key, { at, amount: input.amount_minor, currency }) : null;
     const buyerIntent = buyer?.ref ?? earlier?.payload.buyer_intent ?? null;
     const buyerAuth = buyerAuthOf(input.buyer_authentication) ?? earlier?.payload.buyer_authentication ?? null;
-    const consent = i && direction === "outflow" ? this.consent(i, { at, amount: input.amount_minor, currency, nonce }) : null;
+    const consent = i && direction === "outflow" ? this.consent(i, { at, amount: input.amount_minor, currency, nonce, use: { excludeKey: key, before: at } }) : null;
 
     const facts = {
       direction, state: input.amount_minor < 0 ? "refunded" : input.state === "pending" ? "pending" : "cleared",
       amount_minor: input.amount_minor, currency, occurred_at: iso(at), counterparty: input.counterparty ?? null,
       memo: input.memo ?? null, intent: i ? { intent_id: i.payload.intent_id, payload_sha256: i.seal.payload_sha256 } : null,
       ...(refs ? { payment_refs: refs } : {}),
+      ...(network ? { settlement_network: network } : {}),
       ...(buyerIntent ? { buyer_intent: buyerIntent } : {}),
       ...(buyerAuth ? { buyer_authentication: buyerAuth } : {}),
     };
@@ -666,7 +725,7 @@ export class SprBook {
       if (!changed.length) return { status: "unchanged", record_id: earlier.payload.record_id, seal: earlier.seal };
       // Taken as it comes: a pending payment clearing, and an order or processor reference added where none was sealed.
       const added = (k) => (k === "payment_refs" && Object.keys(earlier.payload.payment_refs ?? {}).every((f) => earlier.payload.payment_refs[f] === refs?.[f]))
-        || ((k === "buyer_intent" || k === "buyer_authentication") && earlier.payload[k] === undefined);
+        || ((k === "buyer_intent" || k === "buyer_authentication" || k === "settlement_network") && earlier.payload[k] === undefined);
       const clearing = changed.every((k) => (k === "state" && earlier.payload.state === "pending") || added(k));
       const reason = typeof input.correction?.reason === "string" ? input.correction.reason.trim() : "";
       if (!clearing && !reason)

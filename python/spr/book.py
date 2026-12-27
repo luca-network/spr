@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from . import format as L
 
-SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.6.0"}
+SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.6.1"}
 RECORD_SCHEMA = "luca.record/0.7"
 INTENT_SCHEMA = "luca.intent/0.1"
 CLOCK_SKEW = timedelta(minutes=2)
@@ -196,6 +196,20 @@ def _settlement_grade_of(confirmed_by, evidence, source_id):
     return None
 
 
+def _settlement_network_of(given, network, evidence):
+    """The network the payment settled on, as a CAIP-2 chain identifier (SPR 0.6.1): the one given, else the evidence's
+    network or chain where that is in CAIP-2 form. A name that is not CAIP-2 is refused rather than sealed."""
+    if given is not None:
+        if not isinstance(given, str) or not L.CAIP2.fullmatch(given):
+            raise ValueError(f"settlement_network must be a CAIP-2 chain identifier such as eip155:8453, got {given}")
+        return given
+    ev = evidence if isinstance(evidence, dict) else {}
+    for v in (network, ev.get("network"), ev.get("chain")):
+        if isinstance(v, str) and L.CAIP2.fullmatch(v):
+            return v
+    return None
+
+
 def _evidence_of(source_id, evidence, evidence_type, network, provider):
     """The settlement evidence: the evidence given whole, or built from the settlement's network, kind and provider."""
     if not evidence_type and not network and not provider:
@@ -338,6 +352,18 @@ def _writes(fn):
     return wrapper
 
 
+# What one payment or approval takes from an intent's cap.
+def _spend_of(x, currency=None):
+    return abs(x.get("amount_minor") or 0)
+
+
+def _lower_or_none(v):
+    return v.lower() if isinstance(v, str) and v else None
+
+
+def _used_text(u):
+    t = f"; {u['paid']} already paid and {u['open']} approved under the intent" if u["used"] else ""
+    return t + (f"; the same payment as {u['repeat_of']}, counted once" if u["repeat_of"] else "")
 
 
 def _iso(d: datetime) -> str:
@@ -682,7 +708,62 @@ class SprBook:
         return None
 
 
-    def _consent(self, i, at, amount, currency, nonce):
+    def _use_under(self, intent_id, currency, request=None, exclude_key=None, before=None):
+        """What is already used under an intent's cap: payments recorded under it and approvals given under it that are not
+        yet paid. A new check is the same payment as an earlier approval only with the same nonce or invoice reference,
+        the same amount and the same payee, and only until that approval is paid. When recording a payment, only payments
+        made before it count, so a later payment never changes an earlier record's answer."""
+        paid, open_, repeat_of = 0, 0, None
+        nonces, invoices = set(), set()
+        for row in self._current():
+            r = row["payload"]
+            if (r.get("intent") or {}).get("intent_id") != intent_id or r.get("direction") == "inflow" or r.get("state") == "refunded":
+                continue
+            ra = r.get("rail_authorization") or []
+            n = _lower_or_none(ra[0].get("reference") if ra else None)
+            if n:
+                nonces.add(n)
+            inv = (r.get("payment_refs") or {}).get("invoice_ref")
+            if inv:
+                invoices.add(inv)
+            k = _payment_key(r)
+            if exclude_key and k == exclude_key:
+                continue
+            if before is not None:
+                t = _parse(r["occurred_at"])
+                if not (t < before or (t == before and exclude_key and k < exclude_key)):
+                    continue
+            if currency and str(r.get("currency")).upper() != currency:
+                continue
+            paid += _spend_of(r)
+        counted, ids = set(), set()
+        if before is None:
+            for c in self.approved_checks:
+                if c.get("intent_id") != intent_id or c.get("id") in ids:
+                    continue
+                ids.add(c.get("id"))
+                q = c.get("request") or {}
+                n, inv = _lower_or_none(q.get("nonce")), _ref_text(q.get("invoice_ref"))
+                if (n and n in nonces) or (inv and inv in invoices):
+                    continue
+                same = f"{n or ''}|{inv or ''}|{abs(q.get('amount_minor') or 0)}|{_payee_key(q.get('payee_id')) or ''}" if (n or inv) else None
+                if same and same in counted:
+                    continue
+                if same:
+                    counted.add(same)
+                if request and not repeat_of:
+                    same_ref = (n and n == _lower_or_none(request.get("nonce"))) or (inv and inv == _ref_text(request.get("invoice_ref")))
+                    same_amount = abs(q.get("amount_minor") or 0) == abs(request.get("amount_minor") or 0)
+                    same_payee = _payee_key(q.get("payee_id")) == _payee_key(request.get("payee_id"))
+                    if same_ref and same_amount and same_payee:
+                        repeat_of = c["id"]
+                        continue
+                if currency and str(q.get("currency") or "").upper() != currency:
+                    continue
+                open_ += _spend_of(q, currency)
+        return {"used": paid + open_, "paid": paid, "open": open_, "repeat_of": repeat_of}
+
+    def _consent(self, i, at, amount, currency, nonce, use=None):
         ip = i["payload"]
         checks = []
         hard = lambda c, ok, d: checks.append({"check": c, "ok": bool(ok), "detail": d, "severity": "hard"})
@@ -695,8 +776,9 @@ class SprBook:
             authorized = abs(amount)
             comparable = not ip.get("currency") or ip["currency"] == currency
             note = ""
-            hard("within_intent_cap", comparable and authorized <= ip["max_amount_minor"],
-                 (f"Cap {ip['max_amount_minor']}; paid {authorized} ({currency} minor units)" + note)
+            u = self._use_under(ip["intent_id"], ip.get("currency") or currency, **(use or {}))
+            hard("within_intent_cap", comparable and u["used"] + authorized <= ip["max_amount_minor"],
+                 (f"Cap {ip['max_amount_minor']}; paid {authorized} ({currency} minor units)" + note + _used_text(u))
                  if comparable else f"Paid in {currency}, which cannot be compared with the {ip['currency']} cap here")
         expected = L.intent_nonce(i["seal"]["payload_sha256"])
         binding = ({"scheme": L.INTENT_NONCE_SCHEME, "status": "bound" if nonce.lower() == expected else "unbound", "nonce": nonce.lower(), "expected": expected, "seq": 0}
@@ -711,7 +793,7 @@ class SprBook:
         payee = _payee_key(payee_id)
         cur = currency.upper()
         i = self._intent_for(intent_id, nonce)
-        consent = self._consent(i, now, amount_minor, cur, nonce) if i else None
+        consent = self._consent(i, now, amount_minor, cur, nonce, {"request": {"amount_minor": amount_minor, "currency": currency, "nonce": nonce, "payee_id": payee_id, "invoice_ref": invoice_ref}}) if i else None
         m = self._mandate_checks(abs(amount_minor), cur, now, payee)
         intent_payee = _payee_key(i["payload"]["payee"]) if i and i["payload"].get("payee") else None
         checks = [{"check": "open_intent", "ok": bool(i), "detail": f"Intent {i['payload']['intent_id']}" if i else "No intent named or matched by the nonce"}]
@@ -775,6 +857,7 @@ class SprBook:
              intent_id: Optional[str] = None, memo: Optional[str] = None, state: Optional[str] = None, direction: str = "outflow",
              nonce: Optional[str] = None, evidence: Optional[dict] = None, correction: Optional[dict] = None,
              network: Optional[str] = None, evidence_type: Optional[str] = None, settlement_provider: Optional[str] = None,
+             settlement_network: Optional[str] = None,
              counterparty_type: Optional[str] = None, counterparty_id=None, receipt: Optional[dict] = None,
              order_id: Optional[str] = None, processor_transaction_id: Optional[str] = None, invoice_ref: Optional[str] = None,
              buyer_intent: Optional[dict] = None, buyer_key=None, buyer_authentication: Optional[dict] = None,
@@ -798,7 +881,7 @@ class SprBook:
         i = self._intent_for(intent_id, nonce)
         if intent_id and not i:
             raise KeyError(f"No intent {intent_id} in this book")
-        consent = self._consent(i, at, amount_minor, cur, nonce) if i and direction == "outflow" else None
+        consent = self._consent(i, at, amount_minor, cur, nonce, {"exclude_key": key, "before": at}) if i and direction == "outflow" else None
         refs = _payment_refs_of({"order_id": order_id, "processor_transaction_id": processor_transaction_id, "invoice_ref": invoice_ref},
                                 earlier["payload"] if earlier else None)
         # At a merchant: the buyer's own sealed intent, checked with the buyer's key, and how the buyer authenticated.
@@ -810,6 +893,9 @@ class SprBook:
                  "intent": {"intent_id": i["payload"]["intent_id"], "payload_sha256": i["seal"]["payload_sha256"]} if i else None}
         if refs:
             facts["payment_refs"] = refs
+        net = _settlement_network_of(settlement_network, network, evidence)
+        if net:
+            facts["settlement_network"] = net
         if b_intent:
             facts["buyer_intent"] = b_intent
         if b_auth:
@@ -824,7 +910,7 @@ class SprBook:
             # Taken as it comes: a pending payment clearing, and an order or processor reference added where none was sealed.
             had = earlier["payload"].get("payment_refs") or {}
             added = lambda k: ((k == "payment_refs" and all((refs or {}).get(f) == v for f, v in had.items()))
-                               or (k in ("buyer_intent", "buyer_authentication") and k not in earlier["payload"]))
+                               or (k in ("buyer_intent", "buyer_authentication", "settlement_network") and k not in earlier["payload"]))
             clearing = all((k == "state" and earlier["payload"].get("state") == "pending") or added(k) for k in changed)
             reason = (correction or {}).get("reason")
             reason = reason.strip() if isinstance(reason, str) else ""

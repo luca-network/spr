@@ -595,6 +595,9 @@ test("the payee check: a 402 that asks to pay someone else is declined before an
       { luca: { purpose: "Market data", max_amount_minor: 20000, currency: "USDC", payee_id: `wallet:${SELLER.toUpperCase().replace("0X", "0x")}` } });
     assert.equal(ok.luca.status, "paid");
     assert.deepEqual(book.records.at(-1).payload.counterparty_ref, { type: null, identifier: { scheme: "wallet", value: SELLER } });
+    // The network it settled on, as a CAIP-2 chain identifier (SPR 0.6.1).
+    assert.equal(book.records.at(-1).payload.settlement_network, "eip155:84532");
+    assert.throws(() => book.seal({ rail: "x402", source_id: "0x" + "12".repeat(32), amount_minor: 1, currency: "USDC", settlement_network: "base" }), /CAIP-2/);
 
     // With no payee in the intent, a mandate that lists its payees refuses anyone else.
     const b2 = new SprBook({ dir: join(dir, "b"), agentId: "agt_research", entity: "Example Co" });
@@ -641,6 +644,43 @@ test("the duplicate check: an invoice is paid once; with duplicate_window, the s
     assert.throws(() => book.checkPayment({ amount_minor: 1, currency: "USD", intent_id: i3.intent_id, payee_id: "domain:acme.example" }), /duplicate_window/);
     // Every check is sealed and the book still checks.
     writeFileSync(join(dir, "mandate.json"), JSON.stringify({}));
+    assert.equal(book.exportPackage(join(dir, "..", `${dir.split(/[\\/]/).pop()}-export`)).verified, true);
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10 }); rmSync(`${dir}-export`, { recursive: true, force: true }); }
+});
+
+test("the intent cap counts what is already paid and approved under the intent; a retry of the same payment counts once", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "spr-cap-"));
+  try {
+    const book = new SprBook({ dir, agentId: "agt_cap", entity: "Example Co" });
+    const at = new Date().toISOString();
+    const i = book.declare({ purpose: "Compute for the batch job", max_amount_minor: 50000, currency: "USD" });
+    // Two different payments of 420.00 under a 500.00 cap: the second is declined.
+    assert.equal(book.checkPayment({ amount_minor: 42000, currency: "USD", intent_id: i.intent_id, payee_id: "domain:gpu.example", invoice_ref: "INV-1" }).decision, "approve");
+    const second = book.checkPayment({ amount_minor: 42000, currency: "USD", intent_id: i.intent_id, payee_id: "domain:gpu.example", invoice_ref: "INV-2" });
+    assert.equal(second.decision, "decline");
+    assert.match(second.reasons.join(";"), /within_intent_cap: Cap 50000; paid 42000 \(USD minor units\); 0 already paid and 42000 approved under the intent/);
+    // The same payment asked again (same invoice reference, amount and payee) is a retry and counts once.
+    const retry = book.checkPayment({ amount_minor: 42000, currency: "USD", intent_id: i.intent_id, payee_id: "domain:gpu.example", invoice_ref: "INV-1" });
+    assert.equal(retry.decision, "approve", JSON.stringify(retry.reasons));
+    // The same reference with another amount is another payment.
+    assert.equal(book.checkPayment({ amount_minor: 41000, currency: "USD", intent_id: i.intent_id, payee_id: "domain:gpu.example", invoice_ref: "INV-1" }).decision, "decline");
+    // Without a nonce or reference, the same amount again is another payment.
+    const j = book.declare({ purpose: "Data", max_amount_minor: 5000, currency: "USD" });
+    assert.equal(book.checkPayment({ amount_minor: 5000, currency: "USD", intent_id: j.intent_id }).decision, "approve");
+    assert.equal(book.checkPayment({ amount_minor: 5000, currency: "USD", intent_id: j.intent_id }).decision, "decline");
+    // Once paid, the approval becomes the payment; a retry of a paid payment is a new payment and is declined.
+    book.seal({ rail: "stripe", source_id: "pi_cap1", amount_minor: 42000, currency: "USD", occurred_at: at, intent_id: i.intent_id,
+      counterparty_id: "domain:gpu.example", invoice_ref: "INV-1" });
+    assert.equal(book.checkPayment({ amount_minor: 8000, currency: "USD", intent_id: i.intent_id, payee_id: "domain:gpu.example", invoice_ref: "INV-3" }).decision, "approve");
+    assert.equal(book.checkPayment({ amount_minor: 42000, currency: "USD", intent_id: i.intent_id, payee_id: "domain:gpu.example", invoice_ref: "INV-1" }).decision, "decline");
+    // Recorded payments: the first two fit, the third goes over the cap. Recording the first again changes nothing.
+    const k = book.declare({ purpose: "Three payments", max_amount_minor: 5000, currency: "USD" });
+    const base = Date.now(), t = (m) => new Date(base + m * 1000).toISOString();
+    const r1 = book.seal({ rail: "stripe", source_id: "pi_k1", amount_minor: 2000, currency: "USD", occurred_at: t(1), intent_id: k.intent_id });
+    const r2 = book.seal({ rail: "stripe", source_id: "pi_k2", amount_minor: 2000, currency: "USD", occurred_at: t(2), intent_id: k.intent_id });
+    const r3 = book.seal({ rail: "stripe", source_id: "pi_k3", amount_minor: 2000, currency: "USD", occurred_at: t(3), intent_id: k.intent_id });
+    assert.deepEqual([r1.within_consent, r2.within_consent, r3.within_consent], [true, true, false]);
+    assert.equal(book.seal({ rail: "stripe", source_id: "pi_k1", amount_minor: 2000, currency: "USD", occurred_at: t(1), intent_id: k.intent_id }).status, "unchanged");
     assert.equal(book.exportPackage(join(dir, "..", `${dir.split(/[\\/]/).pop()}-export`)).verified, true);
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10 }); rmSync(`${dir}-export`, { recursive: true, force: true }); }
 });
