@@ -2,6 +2,13 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## 0.7.0 (December 2026)
+
+- **The consent rules are part of the format (RFC 0002, accepted).** SPEC.md has a new section 5.1 with the twelve rules (C1 to C9, I1, B1, M1), how a checker reports a rule it cannot settle and an outflow with no intent, and when a package fails. The 23 consent cases move from `proposed.json` to `vectors.json`, so a checker conforms only when it gives the same answers on them. The checkers have worked the rules out this way since 0.3.0; their last line now reads `Consent rules (section 5.1)`.
+- **Counting under one intent, in SPEC.md.** Section 5 now states the rule the SDKs apply from 0.6.1: a check against an intent's cap counts the payments already recorded under it and the approvals not yet paid, and a check asked again counts as the same payment only with the same nonce or invoice reference, amount and payee.
+- **RFC decisions.** RFC 0002 is accepted. RFC 0003 (period statements) and RFC 0005 (selective disclosure) are deferred: the checkers keep accepting period statements and reporting P1 to P7, and their cases stay in `proposed.json`. RFC 0004 (matched records) is withdrawn; matching a buyer's and a merchant's records is a service built on SPR, which Luca provides in its hosted service. Each RFC records its reasons.
+- Records and books from earlier versions open and check unchanged.
+
 ## 0.6.1 (December 2026)
 
 - **The intent cap counts every payment under the intent.** `check_payment` and `record_settlement` (JavaScript and Python) now count the payments already recorded under the intent and the approvals given under it that are not yet paid. Before, each payment was compared with the cap on its own, so three payments of 50.00 each passed a 50.00 cap. A check asked again counts as the same payment only with the same nonce or `invoice_ref`, the same amount and the same payee, and only until that payment is recorded. A recorded payment counts only the payments made before it, so a book's earlier answers do not change. The decline names what is already paid and approved.

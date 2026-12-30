@@ -1,6 +1,6 @@
 # RFC 0005: Selective disclosure, sharing a payment's evidence without its price terms
 
-- **Status:** open for comment until 29 December 2026
+- **Status:** deferred on 29 December 2026
 - **Proposed by:** a representative of Luca
 - **Opened:** 29 November 2026
 - **Draft it targets:** a later draft (this changes what a seal covers)
@@ -41,4 +41,6 @@ Comment on the pull request that adds this file, or write to hello@luca.network.
 
 ## Decision
 
-To be filled in by the editor, with reasons.
+Deferred on 29 December 2026. Selective disclosure is not added to draft 1.
+
+Reasons. Each design in this RFC changes what a seal covers, so it can only go into a later draft, and nothing has been built. The RFC stays in the repository as the starting point for that draft.

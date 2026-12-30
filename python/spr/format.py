@@ -825,7 +825,7 @@ def consent_summary(consent: Optional[dict], strict: bool = False) -> str:
     def plural(n, one, many):
         return f"{n} {one if n == 1 else many}"
     if not violations and not unverified:
-        return "Consent rules (RFC 0002, proposed): every payment kept them"
+        return "Consent rules (section 5.1): every payment kept them"
     bare = set(no_intent)
     parts = []
     if violations:
@@ -835,7 +835,7 @@ def consent_summary(consent: Optional[dict], strict: bool = False) -> str:
     other = len([x for x in unverified if x.get("record_id") not in bare])
     if other:
         parts.append(plural(other, "rule unsettled", "rules unsettled"))
-    return "Consent rules (RFC 0002, proposed): " + ", ".join(parts) + (
+    return "Consent rules (section 5.1): " + ", ".join(parts) + (
         ". Add --consent to exit with 3" if (violations or no_intent) and not strict else "")
 
 

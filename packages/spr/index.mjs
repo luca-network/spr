@@ -625,14 +625,14 @@ export const RULES_NEEDING_AN_INTENT = ["C1", "C2", "C3", "C4", "C5", "C6", "C7"
 export function consentSummary(consent, strict = false) {
   const { violations = [], unverified = [], no_intent: noIntent = [] } = consent ?? {};
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  if (!violations.length && !unverified.length) return "Consent rules (RFC 0002, proposed): every payment kept them";
+  if (!violations.length && !unverified.length) return "Consent rules (section 5.1): every payment kept them";
   const bare = new Set(noIntent);
   const parts = [];
   if (violations.length) parts.push(plural(violations.length, "rule broken", "rules broken"));
   if (noIntent.length) parts.push(plural(noIntent.length, "outflow with no intent", "outflows with no intent"));
   const other = unverified.filter((x) => !bare.has(x.record_id)).length;
   if (other) parts.push(plural(other, "rule unsettled", "rules unsettled"));
-  return `Consent rules (RFC 0002, proposed): ${parts.join(", ")}` +
+  return `Consent rules (section 5.1): ${parts.join(", ")}` +
     ((violations.length || noIntent.length) && !strict ? ". Add --consent to exit with 3" : "");
 }
 export function checkConsent({ intents = [], withdrawals = [], records = [] } = {}) {

@@ -1,5 +1,4 @@
-// RFC 0002 (consent rules a checker works out for itself) and RFC 0003 (period statements), both open for comment:
-// their vectors, a package whose payments break the rules, a record that claims more than its facts show, and a
+// RFC 0002 (consent rules, SPEC section 5.1) and RFC 0003 (period statements, deferred): their vectors, a package whose payments break the rules, a record that claims more than its facts show, and a
 // book that closes periods, restates one, and exports a period for an auditor.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,13 +14,15 @@ import { runVectors } from "../packages/spr/vectors/run.mjs";
 const { SprBook } = await import("@luca-network/spr-sdk");
 const VERIFY = fileURLToPath(new URL("../packages/spr/bin/spr-verify.mjs", import.meta.url));
 const proposed = JSON.parse(readFileSync(new URL("../packages/spr/vectors/proposed.json", import.meta.url), "utf8"));
+const vectors = JSON.parse(readFileSync(new URL("../packages/spr/vectors/vectors.json", import.meta.url), "utf8"));
 const readDir = (dir) => (n) => existsSync(join(dir, n)) ? readFileSync(join(dir, n)) : null;
 const clock = (start) => { let t = Date.parse(start); const now = () => new Date(t); now.set = (s) => { t = Date.parse(s); }; return now; };
 
-test("the library gives the answers in the proposed vectors, and every rule has a case that must break it", () => {
+test("the library gives the answers in the vectors, and every consent and period rule has a case that must break it", () => {
   const out = runVectors(proposed);
   assert.equal(out.failed, 0, out.results.filter((r) => !r.ok).map((r) => `${r.what}: ${r.detail}`).join("\n"));
-  const broken = new Set(proposed.consent_cases.flatMap((c) => [...c.violations, ...c.misstated].map((x) => x.rule)));
+  assert.equal(proposed.consent_cases, undefined, "the consent cases are in vectors.json");
+  const broken = new Set(vectors.consent_cases.flatMap((c) => [...c.violations, ...c.misstated].map((x) => x.rule)));
   for (const id of Object.keys(L.CONSENT_RULES)) assert.ok(broken.has(id), `no vector breaks rule ${id}`);
   const periodBroken = new Set([...proposed.period_cases, ...proposed.period_chains].flatMap((c) => c.problems));
   for (const id of ["P2", "P3", "P4", "P5", "P6"]) assert.ok(periodBroken.has(id), `no vector breaks rule ${id}`);
@@ -59,7 +60,7 @@ test("a package whose payments break consent rules is intact, and the checker na
     assert.match(cli.stdout, /rule C8 \(invoice_paid_once\)/);
     assert.match(cli.stdout, /NO INTENT/);
     // The count is the last line, whatever the exit code.
-    assert.match(cli.stdout.trim().split("\n").pop(), /^Consent rules \(RFC 0002, proposed\): 2 rules broken, 1 outflow with no intent\. Add --consent/);
+    assert.match(cli.stdout.trim().split("\n").pop(), /^Consent rules \(section 5\.1\): 2 rules broken, 1 outflow with no intent\. Add --consent/);
     assert.equal(spawnSync(process.execPath, [VERIFY, out, "--key", book.keyId, "--consent"], { encoding: "utf8" }).status, 3);
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
 });

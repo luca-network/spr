@@ -1,6 +1,6 @@
 # RFC 0002: Consent rules a checker works out for itself, with vectors that must fail
 
-- **Status:** open for comment until 29 December 2026
+- **Status:** accepted on 29 December 2026; in `SPEC.md` section 5.1 from release 0.7.0
 - **Proposed by:** a representative of Luca
 - **Opened:** 29 November 2026
 - **Draft it targets:** draft 1
@@ -95,4 +95,10 @@ Comment on the pull request that adds this file, or write to hello@luca.network.
 
 ## Decision
 
-To be filled in by the editor, with reasons.
+Accepted on 29 December 2026, with the changes made during comment, and adopted into draft 1 as `SPEC.md` section 5.1.
+
+Reasons. A checker that only reads a record's own consent claim cannot tell an honest book from a dishonest one, and with positive vectors alone a checker that accepts everything conforms. The rules close both gaps using facts the format already seals. Every rule has been worked out by the reference checkers since version 0.3.0, and the comment period confirmed how a missing intent and the final count are reported.
+
+The open questions are settled as the text above stands. The 120 seconds of clock difference is fixed by the format, so every checker gives the same answer on the same set. C5 is unsettled, never broken, when the record names no payee, since a missing fact is a different finding from a contradiction. C7 counts the outflows made under the intent, and a refund is not netted against the total in this draft.
+
+The 23 cases move from `proposed.json` to `vectors.json` and are part of conformance from release 0.7.0. The checkers report the rules as `Consent rules (section 5.1)`. Records sealed under draft 1 by a conformant producer still check: the SDKs seal their claims worked out the same way. A record that claims a rule it broke fails, as it has in the reference checkers since 0.3.0.

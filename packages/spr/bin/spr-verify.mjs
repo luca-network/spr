@@ -6,7 +6,7 @@
 //   spr-verify <package folder> [--key <public key file or key ID>]... [--buyer-key <public key file or key ID>]...
 //              [--closing-key <public key file or key ID>]... [--tsa-cert <certificate file>]... [--keys-document <file>] [--min-grade <grade>] [--consent] [--key-windows] [--json]
 //   spr-verify --vectors        checks this library against vectors/vectors.json
-//   spr-verify --vectors --proposed   against vectors/proposed.json: the vectors of RFCs still open for comment
+//   spr-verify --vectors --proposed   against vectors/proposed.json: the vectors of RFCs not part of the draft
 //
 // Without --key the result shows the package is consistent with the keys it carries: anyone can make a consistent
 // package with a key of their own. With the company's public key (from the company, not from the package), every
@@ -113,7 +113,7 @@ else {
   const { violations, unverified, no_intent: noIntent = [] } = out.consent;
   const bare = new Set(noIntent), settledElsewhere = unverified.filter((x) => !bare.has(x.record_id));
   if (violations.length || unverified.length) {
-    console.log("\n  Consent rules (RFC 0002, proposed)");
+    console.log("\n  Consent rules (section 5.1)");
     for (const x of violations) console.log(`  BREAKS     rule ${x.rule} (${x.name}): ${x.record_id ?? `intent ${x.intent_id}`}\n        ${x.detail}`);
     for (const id of noIntent) console.log(`  NO INTENT  ${id}: rules ${RULES_NEEDING_AN_INTENT.join(", ")} unsettled\n        ${unverified.find((x) => x.record_id === id)?.detail ?? ""}`);
     for (const x of settledElsewhere) console.log(`  UNSETTLED  rule ${x.rule} (${x.name}): ${x.record_id}\n        ${x.detail}`);
