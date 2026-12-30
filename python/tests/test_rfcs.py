@@ -1,4 +1,4 @@
-"""RFC 0002 (consent rules a checker works out for itself) and RFC 0003 (period statements), both open for comment."""
+"""RFC 0002 (consent rules, SPEC section 5.1) and RFC 0003 (period statements, deferred)."""
 import json
 import os
 import shutil
@@ -13,6 +13,7 @@ from spr import SprBook
 
 HERE = os.path.dirname(__file__)
 PROPOSED = os.path.join(HERE, "..", "..", "packages", "spr", "vectors", "proposed.json")
+VECTORS = os.path.join(HERE, "..", "..", "packages", "spr", "vectors", "vectors.json")
 
 
 class Clock:
@@ -32,6 +33,9 @@ class ProposedVectors(unittest.TestCase):
             v = json.load(f)
         out = spr.run_vectors(v)
         self.assertEqual(out["failed"], 0, [r for r in out["results"] if not r["ok"]])
+        self.assertNotIn("consent_cases", v)
+        with open(VECTORS, encoding="utf-8") as f:
+            v = json.load(f)
         broken = {x["rule"] for c in v["consent_cases"] for x in c["violations"] + c["misstated"]}
         self.assertEqual(broken, set(spr.CONSENT_RULES))
 
@@ -40,10 +44,11 @@ class ProposedVectors(unittest.TestCase):
             self.assertEqual(json.load(a), json.load(b))
 
     def test_the_rules_are_the_same_in_both_languages(self):
-        with open(PROPOSED, encoding="utf-8") as f:
+        with open(VECTORS, encoding="utf-8") as f:
             v = json.load(f)
         self.assertEqual(v["consent_rules"], spr.CONSENT_RULES)
-        self.assertEqual(v["period_rules"], spr.PERIOD_RULES)
+        with open(PROPOSED, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["period_rules"], spr.PERIOD_RULES)
 
 
 class ConsentInAPackage(unittest.TestCase):
@@ -77,7 +82,7 @@ class ConsentInAPackage(unittest.TestCase):
         self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
         self.assertIn("rule C7 (within_intent_total)", cli.stdout)
         self.assertIn("NO INTENT", cli.stdout)
-        self.assertTrue(cli.stdout.strip().splitlines()[-1].startswith("Consent rules (RFC 0002, proposed): 2 rules broken, 1 outflow with no intent. Add --consent"))
+        self.assertTrue(cli.stdout.strip().splitlines()[-1].startswith("Consent rules (section 5.1): 2 rules broken, 1 outflow with no intent. Add --consent"))
         strict = subprocess.run([sys.executable, "-m", "spr", self.out, "--key", book.key_id, "--consent"], capture_output=True,
                                 text=True, cwd=os.path.join(HERE, ".."))
         self.assertEqual(strict.returncode, 3, strict.stdout + strict.stderr)

@@ -1349,5 +1349,2230 @@
       "network": "eip155:8453",
       "ok": false
     }
+  ],
+  "consent_rules": {
+    "C1": {
+      "name": "declared_before_payment",
+      "text": "the payment was made after its intent was declared (allowing 120 seconds of clock difference)"
+    },
+    "C2": {
+      "name": "before_intent_expiry",
+      "text": "the payment was made before its intent expired"
+    },
+    "C3": {
+      "name": "not_withdrawn",
+      "text": "the payment was made before any sealed withdrawal of its intent"
+    },
+    "C4": {
+      "name": "within_intent_cap",
+      "text": "the payment is in the cap's currency and no more than the cap"
+    },
+    "C5": {
+      "name": "payee_matches_intent",
+      "text": "where the intent names a payee, the payment went to that payee"
+    },
+    "C6": {
+      "name": "nonce_used_once",
+      "text": "an intent nonce binds one payment only; a second payment bound to the same nonce is a replay"
+    },
+    "C7": {
+      "name": "within_intent_total",
+      "text": "all the payments made under one intent add up to no more than its cap"
+    },
+    "C8": {
+      "name": "invoice_paid_once",
+      "text": "one invoice from one payee is paid by one payment only"
+    },
+    "C9": {
+      "name": "within_mandate_period",
+      "text": "where the intent names its mandate's dates, the payment was made inside them"
+    },
+    "I1": {
+      "name": "intent_id_unique",
+      "text": "one intent ID is sealed with one content only"
+    },
+    "B1": {
+      "name": "bound_only_with_the_intent_nonce",
+      "text": "a record says bound exactly when the nonce the rail recorded is the intent nonce"
+    },
+    "M1": {
+      "name": "claims_match_the_facts",
+      "text": "a record that says a rule was kept, or that the payment was within consent, is right"
+    }
+  },
+  "consent_cases": [
+    {
+      "name": "a payment inside its intent",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000001-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid before the intent was declared",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000002-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000002"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T16:50:00Z",
+          "settled_on": "2026-10-21",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": false,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": false
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C1",
+          "record_id": "LR-X402-C000000002-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid within the 120 seconds of clock difference before the intent",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000003-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000003"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T16:59:00Z",
+          "settled_on": "2026-10-21",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid after the intent expired",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000004-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000004"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-25T10:00:00Z",
+          "settled_on": "2026-10-25",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": false,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": false
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C2",
+          "record_id": "LR-X402-C000000004-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid after the intent was withdrawn",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "withdrawals": [
+        {
+          "schema": "luca.intent-cancellation/0.1",
+          "intent_id": "int_consent_000000000001",
+          "intent_payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0",
+          "reason": "Supplier changed",
+          "cancelled_at": "2026-10-22T09:00:00Z"
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000005-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000005"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": false,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              },
+              {
+                "check": "not_withdrawn",
+                "ok": false
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C3",
+          "record_id": "LR-X402-C000000005-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "over the cap",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000006-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000006"
+          },
+          "state": "cleared",
+          "amount_minor": 300001,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": false,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": false
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C4",
+          "record_id": "LR-X402-C000000006-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid in a currency other than the cap's",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000007-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000007"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "EURC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": false,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": false
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C4",
+          "record_id": "LR-X402-C000000007-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid to a payee the intent did not name",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000008-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000008"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xdead000000000000000000000000000000000002"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C5",
+          "record_id": "LR-X402-C000000008-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "the intent's payee written in other letter case",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000009-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000009"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": "wallet:0xABC0000000000000000000000000000000000001"
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "one intent nonce bound to two payments (a replayed intent)",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000010-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000010"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "bound",
+              "nonce": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000011-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000011"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T11:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "bound",
+              "nonce": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C6",
+          "record_id": "LR-X402-C000000011-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "two payments under one intent, each with its own sequence number",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000012-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000012"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "bound",
+              "nonce": "0x998bd37b974729656020c6efd9419d8a191b27d25bc548d8e258f77e4a72ccf0",
+              "expected": "0x998bd37b974729656020c6efd9419d8a191b27d25bc548d8e258f77e4a72ccf0",
+              "seq": 1
+            }
+          }
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000013-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000013"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T11:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "bound",
+              "nonce": "0xe898b969fe946345c1e2fa3d12def3bd154af8e6f28097f6f02939c9de0e237e",
+              "expected": "0xe898b969fe946345c1e2fa3d12def3bd154af8e6f28097f6f02939c9de0e237e",
+              "seq": 2
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "payments under one intent that together exceed its cap",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000014-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000014"
+          },
+          "state": "cleared",
+          "amount_minor": 200000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000015-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000015"
+          },
+          "state": "cleared",
+          "amount_minor": 150000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T11:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C7",
+          "record_id": "LR-X402-C000000015-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "the same invoice from the same payee paid twice",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000016-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000016"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "payment_refs": {
+            "invoice_ref": "INV-1042"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000017-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000017"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T11:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "payment_refs": {
+            "invoice_ref": "INV-1042"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C8",
+          "record_id": "LR-X402-C000000017-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "paid after the mandate ended",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-21T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000018-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000018"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "641a003ab2680d87c9b5fd8f0c580619e506062af35e01c1184af9ff451905c1"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C9",
+          "record_id": "LR-X402-C000000018-v1"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "one intent ID sealed with two contents (a duplicate intent)",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        },
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 900000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [],
+      "violations": [
+        {
+          "rule": "I1",
+          "intent_id": "int_consent_000000000001"
+        }
+      ],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "marked bound with a nonce that is not the intent nonce",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000019-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000019"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "bound",
+              "nonce": "0x1111111111111111111111111111111111111111111111111111111111111111",
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [
+        {
+          "rule": "B1",
+          "record_id": "LR-X402-C000000019-v1"
+        }
+      ],
+      "unverified": []
+    },
+    {
+      "name": "claims to be within the cap when it is over",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000020-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000020"
+          },
+          "state": "cleared",
+          "amount_minor": 450000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [
+        {
+          "rule": "C4",
+          "record_id": "LR-X402-C000000020-v1"
+        }
+      ],
+      "misstated": [
+        {
+          "rule": "M1",
+          "record_id": "LR-X402-C000000020-v1"
+        },
+        {
+          "rule": "M1",
+          "record_id": "LR-X402-C000000020-v1"
+        }
+      ],
+      "unverified": []
+    },
+    {
+      "name": "a payment with no time",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000021-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000021"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": null,
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": [
+        {
+          "rule": "C1",
+          "record_id": "LR-X402-C000000021-v1"
+        },
+        {
+          "rule": "C2",
+          "record_id": "LR-X402-C000000021-v1"
+        },
+        {
+          "rule": "C3",
+          "record_id": "LR-X402-C000000021-v1"
+        },
+        {
+          "rule": "C9",
+          "record_id": "LR-X402-C000000021-v1"
+        }
+      ]
+    },
+    {
+      "name": "the intent names a payee and the record names none",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000022-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000022"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": [
+        {
+          "rule": "C5",
+          "record_id": "LR-X402-C000000022-v1"
+        }
+      ]
+    },
+    {
+      "name": "a correction brings an over-cap payment inside the cap",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000023-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000023"
+          },
+          "state": "cleared",
+          "amount_minor": 350000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": false,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": false
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000023-v2",
+          "version": 2,
+          "supersedes": "LR-X402-C000000023-v1",
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000023"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": {
+            "intent_id": "int_consent_000000000001",
+            "within_consent": true,
+            "checks": [
+              {
+                "check": "declared_before_payment",
+                "ok": true
+              },
+              {
+                "check": "before_intent_expiry",
+                "ok": true
+              },
+              {
+                "check": "within_intent_cap",
+                "ok": true
+              }
+            ],
+            "binding": {
+              "scheme": "luca.intent-nonce/1",
+              "status": "not_applicable",
+              "nonce": null,
+              "expected": "0x8def55d5d4153d043069328930ad1cd1c3e5029217f2076decfb9b17b038e09a",
+              "seq": 0
+            }
+          }
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": []
+    },
+    {
+      "name": "a payment with no intent declared",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000024-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000024"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": null,
+          "consent": null
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": [
+        {
+          "rule": "C1",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C2",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C3",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C4",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C5",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C6",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C7",
+          "record_id": "LR-X402-C000000024-v1"
+        },
+        {
+          "rule": "C9",
+          "record_id": "LR-X402-C000000024-v1"
+        }
+      ],
+      "no_intent": [
+        "LR-X402-C000000024-v1"
+      ]
+    },
+    {
+      "name": "a payment naming an intent that is not in the set",
+      "intents": [],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000025-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "outflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000025"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": {
+            "intent_id": "int_consent_000000000001",
+            "payload_sha256": "e8d0cfe52b5ad2e324baf44c1ca747ef91a130eb62cb725bd56ce7112dbd98f0"
+          },
+          "consent": null
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": [
+        {
+          "rule": "C1",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C2",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C3",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C4",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C5",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C6",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C7",
+          "record_id": "LR-X402-C000000025-v1"
+        },
+        {
+          "rule": "C9",
+          "record_id": "LR-X402-C000000025-v1"
+        }
+      ],
+      "no_intent": [
+        "LR-X402-C000000025-v1"
+      ]
+    },
+    {
+      "name": "a payment received, with no intent",
+      "intents": [
+        {
+          "schema": "luca.intent/0.1",
+          "intent_id": "int_consent_000000000001",
+          "purpose": "Market data for the pricing model",
+          "max_amount_minor": 300000,
+          "currency": "USDC",
+          "declared_at": "2026-10-21T17:00:00Z",
+          "expires_at": "2026-10-24T17:00:00Z",
+          "payee": {
+            "scheme": "wallet",
+            "value": "0xAbC0000000000000000000000000000000000001"
+          },
+          "mandate": {
+            "id": "mdt_research",
+            "valid_from": "2026-10-01T00:00:00Z",
+            "valid_until": "2026-10-31T23:59:59Z"
+          }
+        }
+      ],
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-C000000026-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "rail": "x402",
+          "direction": "inflow",
+          "source": {
+            "id": "0xc000000000000000000000000000000000000000000000000000000000000026"
+          },
+          "state": "cleared",
+          "amount_minor": 100000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-22T10:00:00Z",
+          "settled_on": "2026-10-22",
+          "counterparty_ref": {
+            "type": "organization",
+            "identifier": {
+              "scheme": "wallet",
+              "value": "0xabc0000000000000000000000000000000000001"
+            }
+          },
+          "intent": null,
+          "consent": null
+        }
+      ],
+      "violations": [],
+      "misstated": [],
+      "unverified": [],
+      "no_intent": []
+    }
   ]
 }

@@ -1,6 +1,6 @@
 # RFC 0004: Matched records, one payment attested by both sides
 
-- **Status:** open for comment until 29 December 2026
+- **Status:** withdrawn on 29 December 2026
 - **Proposed by:** a representative of Luca
 - **Opened:** 29 November 2026
 - **Draft it targets:** draft 1
@@ -57,4 +57,6 @@ A matched pair puts both parties' records side by side, so each party sees the o
 
 ## Decision
 
-To be filled in by the editor, with reasons.
+Withdrawn on 29 December 2026 by Luca, which proposed it.
+
+Reasons. Checking that a buyer's record and a merchant's record describe one payment is a service built on SPR, which `GOVERNANCE.md` places outside the format. Luca provides it in its hosted service. The format keeps the parts it already has: a merchant's record can hold the buyer's own sealed intent, checked with the buyer's key (section 6), and a two-sided label carries the shared fields of one payment with both sides' signatures (section 7). Nothing was built for this RFC, so no record or checker changes.

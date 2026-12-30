@@ -36,7 +36,7 @@ python -m spr books-export --key company-public-key.pem   # every seal, file has
 python -m spr --vectors           # this package against the format's test vectors
 ```
 
-The checker also works out each consent rule from the sealed facts (proposed in RFC 0002) and lists each payment that breaks one, and each payment made with no intent; the last line always counts them. A book may truthfully record a payment made outside its intent, so the exit code stays 0 unless you add `--consent`, which makes it 3 when a rule is broken.
+The checker also works out each consent rule from the sealed facts (SPEC section 5.1) and lists each payment that breaks one, and each payment made with no intent; the last line always counts them. A book may truthfully record a payment made outside its intent, so the exit code stays 0 unless you add `--consent`, which makes it 3 when a rule is broken.
 
 When a month is closed, `book.close_period("2026-10-01", "2026-10-31")` seals a statement of its records (their count, Merkle root and totals), naming the statement before it, and `book.export_period("2026-10-01", "2026-10-31", "books-2026-10")` exports the period with it (proposed in RFC 0003; pass `reason=` to restate a closed period). Finance should close the month with a key of its own: `book.add_closing_key(finance_public_key)` once, then `close_period(..., closing_key=finance_private_key)`; a checker reports any period closed by another key under rule P7. The names are provisional until the RFC is decided.
 

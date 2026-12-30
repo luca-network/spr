@@ -109,6 +109,8 @@ An intent MAY also carry the agent, the mandate, the counterparty, the payee (`p
 
 **A pre-payment check** (`luca.payment-check/0.1`) is a sealed answer, `approve` or `decline`, to whether one payment may be made, with each check and its result. A producer SHOULD check that the payment is inside an open intent (declared, not expired, not withdrawn, within the cap); that it goes to the payee the intent names, taking the payee from the payment request itself where the rail gives one; that it is within the book's limits, including any list of payees; and that the same invoice was not paid already. A payer that signs only after an approval keeps a declined payment from being made at all.
 
+**Counting under one intent.** A check against an intent's cap SHOULD count the payments already recorded under the intent and the approvals given under it that are not yet paid. A check asked again counts as the same payment only when it carries the same intent nonce or invoice reference, the same amount and the same payee, and only until that payment is recorded. A recorded payment is counted against the payments made before it, so a book's earlier answers do not change.
+
 **What a check against a book's own limits shows.** A company's book MAY hold limits for its agent (`mandate.json` in the SDKs). Whoever keeps the book writes them, so a check against them shows that the agent stayed inside limits the book declares. Producers report it as `authority: "self-declared"`, and `"none"` where the book holds no limits. It does not show that anyone else granted that authority. Authority granted by another party needs that party's own record or signature: a mandate approved in a hosted service, or one signed with a principal's key.
 
 **The intent nonce.** Where a rail lets the payer choose a value that the rail records at settlement (the nonce of an EIP-3009 transfer authorization, a Permit2 nonce or witness, a memo, a payment reference), the payer MAY use the intent nonce:
@@ -120,6 +122,41 @@ nonce = "0x" + SHA-256( "luca.intent-nonce/1:" + intent payload hash + ":" + seq
 `seq` is written in decimal: 0 for a single payment, and 1, 2 and so on where one intent covers several. The intent payload hash is written in lower-case hexadecimal. The nonce is 32 bytes and reveals nothing about the intent.
 
 Anyone holding the sealed intent recomputes the nonce and compares it with the value the rail recorded, with no need to trust the company or the agent. A payment whose recorded value equals the nonce is **bound** to the intent. A payment that names an intent but carries another value is **unbound**.
+
+### 5.1 Consent rules
+
+A record states its own consent check (`consent.within_consent` and `consent.checks`). A checker does not take that statement as evidence. It works out each rule below from the sealed intents, withdrawals and records it is given. Times are compared as instants, and amounts as integers in minor units. A rule applies to the current version of each outflow made under an intent (the version no other version supersedes), except M1 and B1, which apply to every version.
+
+| ID | Name | The rule | Example that breaks it |
+|---|---|---|---|
+| C1 | `declared_before_payment` | The payment was made after its intent was declared, allowing 120 seconds of clock difference | Paid at 16:50, intent declared at 17:00 |
+| C2 | `before_intent_expiry` | The payment was made before its intent expired | Intent expired 24 October; paid 25 October |
+| C3 | `not_withdrawn` | The payment was made before any sealed withdrawal of its intent | Intent withdrawn at 09:00; paid at 10:00 |
+| C4 | `within_intent_cap` | The payment is in the cap's currency and no more than the cap | Cap 300000 USDC; paid 300001, or paid in EURC |
+| C5 | `payee_matches_intent` | Where the intent names a payee, the payment went to that payee. Wallet addresses, domains and email addresses are compared without regard to case | Intent names `wallet:0xabc…01`; paid `wallet:0xdead…02` |
+| C6 | `nonce_used_once` | An intent nonce binds one payment only; a second payment bound to the same nonce is a replay | Two payments, both bound to sequence 0 of one intent |
+| C7 | `within_intent_total` | All the payments made under one intent add up to no more than its cap | Cap 300000; payments of 200000 and 150000 |
+| C8 | `invoice_paid_once` | One invoice from one payee is paid by one payment only | Invoice INV-1042 from the same payee paid twice |
+| C9 | `within_mandate_period` | Where the intent names its mandate's dates (`mandate.valid_from`, `mandate.valid_until`), the payment was made inside them | Mandate ended 21 October; paid 22 October |
+| I1 | `intent_id_unique` | One intent ID is sealed with one content only | `int_…001` sealed twice, with different caps |
+| B1 | `bound_only_with_the_intent_nonce` | A record says `bound` exactly when the nonce the rail recorded is the intent nonce (section 5) | Says bound; the nonce is not the intent's |
+| M1 | `claims_match_the_facts` | A record that says a rule (C1 to C4) was kept, or that the payment was within consent, is right | Claims `within_intent_cap: ok` on a payment over the cap |
+
+For C7, payments are taken in order of `occurred_at`, then `record_id`. The rule is broken by the first payment that takes the total over the cap, and by each one after it. A payment over the cap on its own breaks C4, and C7 does not count it.
+
+For C8, the payee is `counterparty_ref.identifier` where the record has one, and otherwise the `counterparty` name. Two versions of one payment are one payment.
+
+**Facts the set cannot settle.** Where a record gives no time (`occurred_at` is null), C1, C2, C3 and C9 cannot be worked out. Where the intent names a payee and the record names none, C5 cannot. A checker MUST report these as unsettled, by rule ID, and MUST NOT report them as kept or broken.
+
+**An outflow with no intent.** Where the current version of an outflow names no intent, or names one that is not in the set, none of C1 to C7 and C9 can be worked out. A checker MUST report each of them as unsettled for that payment, and MUST also count such outflows on their own, so that a payment with nothing declared before it is never silent. A payment received (an inflow) is not counted.
+
+A checker:
+
+- MUST work out each rule from the sealed intents, withdrawals and records it is given, and MUST NOT take a record's `consent` member as evidence that a rule was kept;
+- MUST report each payment that breaks a rule, with the rule's ID, each rule it cannot settle, and each outflow with no intent;
+- MUST fail a package in which a record claims a rule was kept, or claims `within_consent: true`, when the facts show the rule was broken (M1), or says `bound` when it is not (B1).
+
+A package can be intact, with every seal and core field checking, and still hold a payment that breaks a rule: a book records what happened, including a payment made outside its intent. A checker reports the two separately.
 
 ## 6. Records
 
@@ -226,7 +263,7 @@ Luca's monthly audit package (`luca.audit-package/1`) is a larger package of the
 
 A package holding `buyer-intents.jsonl`, `dispute.json` or `summary.txt` needs a checker from version 0.2.0 of the reference library; earlier checkers refuse those names.
 
-**Proposed, open for comment.** RFC 0003 (`rfcs/0003-period-statements.md`) adds two files: `period.json`, a sealed statement of the records dated in an accounting period, and `periods.jsonl`, the statements before it. RFC 0002 (`rfcs/0002-consent-rules-and-negative-vectors.md`) names each consent rule and has a checker work them out from the sealed facts instead of reading a record's claim. Checkers from version 0.3.0 accept the two files and report the rules by ID. Neither is part of this draft until its RFC is decided.
+**Period statements.** RFC 0003 (`rfcs/0003-period-statements.md`) describes two more files: `period.json`, a sealed statement of the records dated in an accounting period, and `periods.jsonl`, the statements before it. Checkers from version 0.3.0 accept the two files and report rules P1 to P7. They are not part of this draft.
 
 ### 8.1 Dispute packages
 
@@ -259,9 +296,10 @@ A **checker** conforms when it gives the answer each vector in `packages/spr/vec
 - intent nonces;
 - JWK thumbprints and label signatures, Ed25519 and P-256;
 - which records and intents have their core fields;
-- key handovers, good and bad.
+- key handovers, good and bad;
+- the consent rules of section 5.1: for each set of payloads, the rules broken, the claims beyond the facts, the rules the facts cannot settle and the outflows with no intent.
 
-The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open for comment (0002, 0003, 0008 and 0009). They are not part of conformance until those RFCs are decided. Run them with `--vectors --proposed`.
+The vectors in `packages/spr/vectors/proposed.json` belong to RFCs still open for comment (0008 and 0009) and to RFC 0003, which is deferred. They are not part of conformance. Run them with `--vectors --proposed`.
 
 Run them against this library with:
 

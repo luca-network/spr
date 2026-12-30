@@ -180,7 +180,7 @@ For a book with one intent and one payment bound to it:
 
 Change one byte of a record and the same command reports `FAIL` for that record's seal and for the file's hash in the manifest, and exits with code 1. Pointed at the book's own folder, the checkers check every seal and say to share an export instead.
 
-The checkers also work out each consent rule from the sealed intents, withdrawals and records (proposed in [RFC 0002](../../rfcs/0002-consent-rules-and-negative-vectors.md)), and list each payment that breaks one, such as `BREAKS rule C7 (within_intent_total)`, and each payment made with no intent. The last line always counts them. A book may truthfully record a payment made outside its intent, so the exit code stays 0 unless you add `--consent`, which makes it 3 when a rule is broken. A record that claims a rule was kept when it was not fails the package.
+The checkers also work out each consent rule from the sealed intents, withdrawals and records (SPEC section 5.1), and list each payment that breaks one, such as `BREAKS rule C7 (within_intent_total)`, and each payment made with no intent. The last line always counts them. A book may truthfully record a payment made outside its intent, so the exit code stays 0 unless you add `--consent`, which makes it 3 when a rule is broken. A record that claims a rule was kept when it was not fails the package.
 
 ## Close a period (proposed)
 

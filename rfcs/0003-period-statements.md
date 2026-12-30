@@ -1,6 +1,6 @@
 # RFC 0003: Period statements, so a verifier can tell a record is missing
 
-- **Status:** open for comment until 29 December 2026
+- **Status:** deferred on 29 December 2026
 - **Proposed by:** a representative of Luca
 - **Opened:** 29 November 2026
 - **Draft it targets:** draft 1
@@ -117,4 +117,6 @@ Comment on the pull request that adds this file, or write to hello@luca.network.
 
 ## Decision
 
-To be filled in by the editor, with reasons.
+Deferred on 29 December 2026. Period statements are not added to draft 1.
+
+Reasons. Question 5, whether P7 should fail a package outright, is still open, and the answer changes what conformance would require. The reference checkers keep accepting `period.json` and `periods.jsonl` and reporting rules P1 to P7, and the cases stay in `proposed.json`, apart from conformance, so books that already close periods keep checking.

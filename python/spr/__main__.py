@@ -4,7 +4,7 @@ Without --key the result shows the package is consistent with the keys it carrie
 package with a key of their own. With the company's public key (from the company, not from the package), every seal
 must be by that key or a key it handed over to. With --buyer-key, every buyer's intent in a merchant's package must be
 sealed by that buyer key. With --vectors and no file, the vectors packed with this package run; with --proposed, the
-vectors of RFCs still open for comment.
+vectors of RFCs not part of the draft.
 
 The consent rules (RFC 0002) are worked out from the sealed facts, and every payment that breaks one is listed by rule ID.
 Each period statement must be sealed by a key the company gave the closing role (RFC 0003, rule P7); with --closing-key
@@ -120,7 +120,7 @@ else:
         # Listed, and counted on the last line, whatever the exit code.
         bare = set(consent.get("no_intent") or [])
         if consent["violations"] or consent["unverified"]:
-            print("\n  Consent rules (RFC 0002, proposed)")
+            print("\n  Consent rules (section 5.1)")
         for x in consent["violations"]:
             print(f"  BREAKS     rule {x['rule']} ({x['name']}): {x.get('record_id') or 'intent ' + str(x.get('intent_id'))}\n        {x['detail']}")
         for rid in consent.get("no_intent") or []:

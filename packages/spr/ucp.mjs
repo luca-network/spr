@@ -1,7 +1,7 @@
 // The UCP intent_reference scheme network.luca.spr.intent-nonce.1: an Order's reference to the company's sealed SPR
 // intent, checked from the intent, its sequence number, the company's public key and any sealed withdrawals. Three
 // separate results: whether the reference matches the intent, whether the intent was in force when the Checkout
-// completed (consent rules C1, C2, C3 and C9 as proposed in RFC 0002), and whether the order was within the intent's
+// completed (consent rules C1, C2, C3 and C9 of SPEC section 5.1), and whether the order was within the intent's
 // limits (C4, C5). The total across every purchase under the intent (C7) and nonce reuse (C6) need the company's full
 // book. Specification and vectors: https://luca.network/ucp/schemes/spr-intent-nonce/ . Apache-2.0.
 import { createPublicKey } from "node:crypto";
