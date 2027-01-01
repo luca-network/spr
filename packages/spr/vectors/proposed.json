@@ -3170,6 +3170,70 @@
       "ok": false
     },
     {
+      "name": "rail_anchored to one transfer of a batch, its log index matching source.item",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-0a1b2c3d4e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xabababababababababababababababababababababababababababababababab",
+          "item": "18"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "evidence": {
+          "kind": "onchain",
+          "chain": "base",
+          "tx_hash": "0xabababababababababababababababababababababababababababababababab",
+          "log_index": 18
+        },
+        "settlement_grade": {
+          "grade": "rail_anchored"
+        }
+      },
+      "grade": "rail_anchored",
+      "ok": true
+    },
+    {
+      "name": "must fail: rail_anchored to another transfer of the batch",
+      "record": {
+        "schema": "luca.record/0.1",
+        "record_id": "LR-X402-0a1b2c3d4e-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "rail": "x402",
+        "direction": "outflow",
+        "source": {
+          "id": "0xabababababababababababababababababababababababababababababababab",
+          "item": "18"
+        },
+        "state": "cleared",
+        "amount_minor": 20000,
+        "currency": "USDC",
+        "occurred_at": "2026-12-01T10:00:00Z",
+        "settled_on": "2026-12-01",
+        "evidence": {
+          "kind": "onchain",
+          "chain": "base",
+          "tx_hash": "0xabababababababababababababababababababababababababababababababab",
+          "log_index": 20
+        },
+        "settlement_grade": {
+          "grade": "rail_anchored"
+        }
+      },
+      "grade": "self_reported",
+      "ok": false
+    },
+    {
       "name": "must fail: a grade the format does not have",
       "record": {
         "schema": "luca.record/0.1",

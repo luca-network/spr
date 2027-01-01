@@ -32,6 +32,8 @@ export declare const ONCHAIN_NETWORKS: Record<string, { chainId: number; name: s
 export interface OnChainPayment {
   transaction: string; network: string; asset: string; payer: string; payee: string;
   nonce?: string | null; value?: string | null;
+  /** The transfer's log index, to read one transfer of a batch transaction. Without it, two matching transfers give transfer_ambiguous. */
+  logIndex?: number;
 }
 export interface OnChainVerified { ok: true; code: "verified"; chain: string; amount_minor: number; occurred_at: string; evidence: Record<string, unknown> }
 export interface OnChainRejected { ok: false; code: string; reason: string; details?: Record<string, unknown> }

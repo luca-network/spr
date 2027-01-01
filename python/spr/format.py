@@ -320,6 +320,8 @@ def check_record(p: Any) -> dict:
     need(_str(p.get("rail")), "rail names the payment rail")
     need(p.get("direction") in ("inflow", "outflow"), "direction is inflow or outflow")
     need(isinstance(p.get("source"), dict) and _str(p["source"].get("id")), "source.id is the rail's own reference for the payment")
+    need(not isinstance(p.get("source"), dict) or "item" not in p["source"] or _source_item(p["source"]["item"]),
+         "source.item, where given, is 1 to 128 visible ASCII characters naming one payment within source.id")
     need(_str(p.get("state")), "state is given")
     need(_safe_int(p.get("amount_minor")), "amount_minor is an integer in the currency's minor unit")
     need(_str(p.get("currency")), "currency is given")
@@ -710,6 +712,8 @@ def check_settlement_grade(p) -> dict:
             problems.append("a rail_anchored settlement gives the chain and the transaction in evidence (kind onchain, chain, tx_hash)")
         elif str(ev["tx_hash"]).lower() != str((p.get("source") or {}).get("id") or "").lower():
             problems.append("a rail_anchored settlement's evidence.tx_hash is the payment's own source.id")
+        elif "item" in (p.get("source") or {}) and "log_index" in ev and str(ev["log_index"]) != str(p["source"]["item"]):
+            problems.append("a rail_anchored settlement's evidence.log_index is the payment's own source.item")
     return {"grade": "self_reported" if problems else sg["grade"], "stated": True, "ok": not problems, "problems": problems}
 
 
@@ -778,8 +782,18 @@ def current_versions(payloads: list) -> list:
     return [p for p in payloads if isinstance(p, dict) and p.get("record_id") not in replaced]
 
 
+# One payment: the entity, the rail and the rail's reference, with source.item where one reference carries several
+# payments, such as two transfers in one batch transaction (SPR 0.7.1, RFC 0010).
+SOURCE_ITEM = re.compile(r"[\x21-\x7E]{1,128}")
+
+
+def _source_item(v) -> bool:
+    return isinstance(v, str) and SOURCE_ITEM.fullmatch(v) is not None
+
+
 def _payment_of(p) -> str:
-    return f"{p.get('entity')}|{p.get('rail')}|{(p.get('source') or {}).get('id')}"
+    src = (p or {}).get("source") or {}
+    return f"{p.get('entity')}|{p.get('rail')}|{src.get('id')}" + (f"#{src['item']}" if "item" in src else "")
 
 
 def _payment_rules(p, ip, withdrawals):
@@ -1141,18 +1155,26 @@ _KEY_ID = re.compile(r"ed25519:[0-9a-f]{16}")
 def check_record_set(payloads: list) -> dict:
     """One record ID with two different contents, or two records of one payment with the same version, means two
     writers sealed different facts (section 6)."""
-    problems, by_id, by_version = [], {}, {}
+    problems, by_id, by_version, item_use = [], {}, {}, {}
     for p in payloads:
         h = payload_sha256(p)
         rid = (p or {}).get("record_id")
         if rid in by_id and by_id[rid] != h:
             problems.append(f"record {rid} appears twice with different content")
         by_id[rid] = h
-        src = ((p or {}).get("source") or {}).get("id")
-        k = (p.get("entity"), p.get("rail"), src, p.get("version"))
+        source = (p or {}).get("source") or {}
+        src = source.get("id")
+        name = f"{src} item {source['item']}" if "item" in source else src
+        k = (_payment_of(p), p.get("version"))
         if k in by_version and by_version[k] != rid:
-            problems.append(f"payment {src} on {p.get('rail')} has two version {p.get('version')} records: {by_version[k]} and {rid}")
+            problems.append(f"payment {name} on {p.get('rail')} has two version {p.get('version')} records: {by_version[k]} and {rid}")
         by_version.setdefault(k, rid)
+        # One reference is either one payment or several named by item, never both.
+        u = item_use.setdefault((p.get("entity"), p.get("rail"), src), {"with": False, "without": False})
+        u["with" if "item" in source else "without"] = True
+    for (_, rail, src), u in item_use.items():
+        if u["with"] and u["without"]:
+            problems.append(f"payment {src} on {rail} has records with and without source.item, so it is unclear which payment a record without one is")
     return {"ok": not problems, "problems": problems}
 
 

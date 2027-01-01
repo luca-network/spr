@@ -24,6 +24,27 @@ class Vectors(unittest.TestCase):
         with open(VECTORS, encoding="utf-8") as a, open(packed, encoding="utf-8") as b:
             self.assertEqual(json.load(a), json.load(b))
 
+    def test_two_transfers_in_one_transaction(self):
+        # SPR 0.7.1 (RFC 0010): each transfer of a batch transaction is its own payment, named by source_item.
+        import hashlib
+        from spr.format import check_record, check_record_set
+        tx = "0x" + "ab" * 32
+        with tempfile.TemporaryDirectory() as d:
+            book = SprBook(dir=d, agent_id="agt_batch", entity="Example Co")
+            a = book.seal(rail="x402", source_id=tx, source_item="18", amount_minor=20000, currency="USDC", occurred_at="2026-12-31T21:39:42Z")
+            b = book.seal(rail="x402", source_id=tx, source_item=20, amount_minor=20000, currency="USDC", occurred_at="2026-12-31T21:39:42Z")
+            self.assertNotEqual(a["record_id"], b["record_id"])
+            payloads = [r["payload"] for r in book.records]
+            self.assertEqual([p["source"]["item"] for p in payloads], ["18", "20"])
+            self.assertTrue(all(check_record(p)["ok"] for p in payloads))
+            self.assertTrue(check_record_set(payloads)["ok"])
+            with self.assertRaises(ValueError):
+                book.seal(rail="x402", source_id=tx, amount_minor=20000, currency="USDC")
+            other = "0x" + "cd" * 32
+            c = book.seal(rail="x402", source_id=other, amount_minor=500, currency="USDC", occurred_at="2026-12-31T21:40:00Z")
+            expected = "LR-X402-" + hashlib.sha256(f"Example Co:x402:{other}".encode()).hexdigest()[:10].upper() + "-v1"
+            self.assertEqual(c["record_id"], expected)
+
     def test_python_default_key_order_is_not_spr(self):
         d = {"￿": 1, "\U0001F600": 2, "a": 3, "": 4}
         self.assertNotEqual(json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False), spr.canonicalize(d))

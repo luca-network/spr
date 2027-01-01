@@ -105,6 +105,11 @@ const jwk_thumbprints = [
 const records = [
   { name: "a complete record", payload: recordPayload, ok: true },
   { name: "a correction names the version it replaces", payload: { ...recordPayload, record_id: "LR-X402-AB12CD34EF-v2", version: 2, supersedes: "LR-X402-AB12CD34EF-v1" }, ok: true },
+  // source.item (SPR 0.7.1, RFC 0010): a payment's place within a rail reference that carries several.
+  { name: "a transfer within a batch transaction, named by its log index", payload: { ...recordPayload, source: { ...recordPayload.source, item: "18" } }, ok: true },
+  { name: "must fail: an empty source.item", payload: { ...recordPayload, source: { ...recordPayload.source, item: "" } }, ok: false },
+  { name: "must fail: a source.item with a space", payload: { ...recordPayload, source: { ...recordPayload.source, item: "log 18" } }, ok: false },
+  { name: "must fail: a source.item that is a number", payload: { ...recordPayload, source: { ...recordPayload.source, item: 18 } }, ok: false },
   { name: "version 2 with nothing replaced", payload: { ...recordPayload, version: 2 }, ok: false },
   { name: "an amount in decimal units", payload: { ...recordPayload, amount_minor: "2.50" }, ok: false },
   { name: "a local time with no offset", payload: { ...recordPayload, occurred_at: "2026-10-21T17:04:05" }, ok: false },
@@ -138,6 +143,10 @@ const record_sets = [
   { name: "the same record twice", records: [v1, { ...v1 }], ok: true },
   { name: "one record ID, two amounts", records: [v1, { ...v1, amount_minor: v1.amount_minor + 1 }], ok: false },
   { name: "two version 1 records of one payment", records: [v1, { ...v1, record_id: "LR-X402-FFFFFFFFFF-v1" }], ok: false },
+  // RFC 0010: two transfers in one batch transaction are two payments, each named by its item.
+  { name: "two transfers in one transaction, each with its own item", records: [{ ...v1, record_id: "LR-X402-1A2B3C4D5E-v1", source: { ...v1.source, item: "18" }, counterparty: "0x0000000000000000000000000000000000c666" }, { ...v1, record_id: "LR-X402-6F7A8B9C0D-v1", source: { ...v1.source, item: "20" }, counterparty: "0x0000000000000000000000000000000000007476" }], ok: true },
+  { name: "must fail: records of one transaction with and without source.item", records: [{ ...v1, record_id: "LR-X402-1A2B3C4D5E-v1", source: { ...v1.source, item: "18" }, counterparty: "0x0000000000000000000000000000000000c666" }, { ...v1, record_id: "LR-X402-AB12CD34EF-v1" }], ok: false },
+  { name: "must fail: two version 1 records of one transfer within a transaction", records: [{ ...v1, record_id: "LR-X402-1A2B3C4D5E-v1", source: { ...v1.source, item: "18" }, counterparty: "0x0000000000000000000000000000000000c666" }, { ...{ ...v1, record_id: "LR-X402-1A2B3C4D5E-v1", source: { ...v1.source, item: "18" }, counterparty: "0x0000000000000000000000000000000000c666" }, record_id: "LR-X402-FFFFFFFFFF-v1" }], ok: false },
 ];
 
 // Consent rules (SPEC section 5.1, RFC 0002). Each case is a set of sealed payloads; a checker works out the rules
@@ -298,6 +307,8 @@ const settlement_grade_cases = [
   { name: "must fail: rail_anchored with a provider reference", record: { ...base, evidence: { kind: "provider_reference", reference: tx }, settlement_grade: { grade: "rail_anchored" } }, grade: "self_reported", ok: false },
   { name: "must fail: rail_anchored with no chain", record: { ...base, evidence: { kind: "onchain", tx_hash: tx }, settlement_grade: { grade: "rail_anchored" } }, grade: "self_reported", ok: false },
   { name: "must fail: rail_anchored to another transaction", record: { ...base, evidence: { ...onchain, tx_hash: "0x" + "cd".repeat(32) }, settlement_grade: { grade: "rail_anchored" } }, grade: "self_reported", ok: false },
+  { name: "rail_anchored to one transfer of a batch, its log index matching source.item", record: { ...base, source: { id: tx, item: "18" }, evidence: { ...onchain, log_index: 18 }, settlement_grade: { grade: "rail_anchored" } }, grade: "rail_anchored", ok: true },
+  { name: "must fail: rail_anchored to another transfer of the batch", record: { ...base, source: { id: tx, item: "18" }, evidence: { ...onchain, log_index: 20 }, settlement_grade: { grade: "rail_anchored" } }, grade: "self_reported", ok: false },
   { name: "must fail: a grade the format does not have", record: { ...base, settlement_grade: { grade: "bank_confirmed" } }, grade: "self_reported", ok: false },
 ];
 for (const c of settlement_grade_cases) { const g = L.checkSettlementGrade(c.record); if (g.grade !== c.grade || g.ok !== c.ok) throw new Error(`settlement grade case ${c.name}`); }

@@ -672,6 +672,110 @@
       "ok": true
     },
     {
+      "name": "a transfer within a batch transaction, named by its log index",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+          "item": "18"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      },
+      "ok": true
+    },
+    {
+      "name": "must fail: an empty source.item",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+          "item": ""
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      },
+      "ok": false
+    },
+    {
+      "name": "must fail: a source.item with a space",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+          "item": "log 18"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      },
+      "ok": false
+    },
+    {
+      "name": "must fail: a source.item that is a number",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+          "item": 18
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example"
+      },
+      "ok": false
+    },
+    {
       "name": "version 2 with nothing replaced",
       "payload": {
         "schema": "luca.record/0.7",
@@ -1173,6 +1277,155 @@
           "time_zone": "UTC",
           "settled_on": "2026-10-21",
           "counterparty": "data.example"
+        }
+      ],
+      "ok": false
+    },
+    {
+      "name": "two transfers in one transaction, each with its own item",
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-1A2B3C4D5E-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "entity_id": "example-co",
+          "rail": "x402",
+          "direction": "outflow",
+          "reported_by": "agent",
+          "source": {
+            "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+            "item": "18"
+          },
+          "state": "cleared",
+          "amount_minor": 250000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T17:04:05Z",
+          "time_zone": "UTC",
+          "settled_on": "2026-10-21",
+          "counterparty": "0x0000000000000000000000000000000000c666"
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-6F7A8B9C0D-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "entity_id": "example-co",
+          "rail": "x402",
+          "direction": "outflow",
+          "reported_by": "agent",
+          "source": {
+            "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+            "item": "20"
+          },
+          "state": "cleared",
+          "amount_minor": 250000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T17:04:05Z",
+          "time_zone": "UTC",
+          "settled_on": "2026-10-21",
+          "counterparty": "0x0000000000000000000000000000000000007476"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "must fail: records of one transaction with and without source.item",
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-1A2B3C4D5E-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "entity_id": "example-co",
+          "rail": "x402",
+          "direction": "outflow",
+          "reported_by": "agent",
+          "source": {
+            "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+            "item": "18"
+          },
+          "state": "cleared",
+          "amount_minor": 250000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T17:04:05Z",
+          "time_zone": "UTC",
+          "settled_on": "2026-10-21",
+          "counterparty": "0x0000000000000000000000000000000000c666"
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-AB12CD34EF-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "entity_id": "example-co",
+          "rail": "x402",
+          "direction": "outflow",
+          "reported_by": "agent",
+          "source": {
+            "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+          },
+          "state": "cleared",
+          "amount_minor": 250000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T17:04:05Z",
+          "time_zone": "UTC",
+          "settled_on": "2026-10-21",
+          "counterparty": "data.example"
+        }
+      ],
+      "ok": false
+    },
+    {
+      "name": "must fail: two version 1 records of one transfer within a transaction",
+      "records": [
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-1A2B3C4D5E-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "entity_id": "example-co",
+          "rail": "x402",
+          "direction": "outflow",
+          "reported_by": "agent",
+          "source": {
+            "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+            "item": "18"
+          },
+          "state": "cleared",
+          "amount_minor": 250000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T17:04:05Z",
+          "time_zone": "UTC",
+          "settled_on": "2026-10-21",
+          "counterparty": "0x0000000000000000000000000000000000c666"
+        },
+        {
+          "schema": "luca.record/0.7",
+          "record_id": "LR-X402-FFFFFFFFFF-v1",
+          "version": 1,
+          "supersedes": null,
+          "entity": "Example Co",
+          "entity_id": "example-co",
+          "rail": "x402",
+          "direction": "outflow",
+          "reported_by": "agent",
+          "source": {
+            "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa",
+            "item": "18"
+          },
+          "state": "cleared",
+          "amount_minor": 250000,
+          "currency": "USDC",
+          "occurred_at": "2026-10-21T17:04:05Z",
+          "time_zone": "UTC",
+          "settled_on": "2026-10-21",
+          "counterparty": "0x0000000000000000000000000000000000c666"
         }
       ],
       "ok": false

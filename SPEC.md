@@ -167,13 +167,14 @@ A record is the company's own accounting record of one payment. It is sealed wit
 | Field | Rule |
 |---|---|
 | `schema` | `luca.record/` and a version |
-| `record_id` | a non-empty string. Luca's form is `LR-<RAIL>-<10 hex characters>-v<version>`, the hex taken from a SHA-256 over the rail and the source reference (with the entity and tenant where there are several), so every version of one payment shares it |
+| `record_id` | a non-empty string. Luca's form is `LR-<RAIL>-<10 hex characters>-v<version>`, the hex taken from a SHA-256 over the rail and the source reference, with `#` and `source.item` after it where the record has one (and with the entity and tenant where there are several), so every version of one payment shares it and two payments in one transaction never do |
 | `version` | an integer from 1 |
 | `supersedes` | null for version 1; for a later version, the `record_id` of the version it replaces |
 | `entity` | the company whose record this is |
 | `rail` | the payment rail: `x402`, `tempo`, `stripe`, `ramp`, `mpp`, `ap2`, `mastercard` and so on |
 | `direction` | `outflow` (money out of the entity) or `inflow` |
 | `source.id` | the rail's own reference for the payment: transaction hash, charge ID, network transaction ID |
+| `source.item` | optional: where one rail reference carries more than one payment, such as a batch transaction that pays several payees, the payment's own place within it, as 1 to 128 visible ASCII characters (0x21 to 0x7E). On an EVM chain it is the log index of the asset's `Transfer` event, in decimal. A reference that carries one payment has none |
 | `state` | the payment's state: `cleared`, `pending`, `refunded` and so on |
 | `amount_minor` | what moved on the rail to or from the entity, an integer in the currency's minor unit (cents; 6 decimals for USDC) |
 | `currency` | the currency or token |
@@ -195,6 +196,8 @@ A record MAY carry any other member. Luca's records carry, among others:
 A reader MUST keep members it does not understand, because the seal covers them.
 
 **Proposed, open for comment.** RFC 0009 (`rfcs/0009-settlement-grade.md`) lets a record state how firm its evidence that the money moved is, in `settlement_grade`: `self_reported`, `rail_confirmed` (naming who confirmed it) or `rail_anchored` (the payment's own transaction on a public chain, in `evidence`). A record with none is `self_reported`, and a checker fails a record that claims more than it shows (rule G1). Checkers from version 0.5.0 apply G1 and report the grades. It is not part of this draft until the RFC is decided.
+
+**One payment.** A payment is named by its entity, its rail, `source.id` and, where given, `source.item`. The records of one rail reference either all carry `source.item` or none does: a record without one beside records with one leaves unclear which payment it is, and a checker reports it. Where a `rail_anchored` record carries `source.item` and its evidence gives `log_index`, the two are the same.
 
 **Corrections.** When the facts of a payment change (the rail confirms a different amount, a classification is corrected), the producer seals a new version with `version` one higher and `supersedes` naming the version replaced. In a set of records, every version a record names in `supersedes` SHOULD be present, and the current version of a payment is the one no other version supersedes.
 
@@ -249,7 +252,7 @@ A checker of a package MUST check:
 - that every superseded version is in the package;
 - that each record's intent is in the package with the hash the record names;
 - for a record whose consent check carries a nonce, that it is marked bound exactly when the nonce equals the intent nonce (section 5);
-- that no record ID holds two different records, and that no payment has two records with the same version number;
+- that no record ID holds two different records, that no payment has two records with the same version number, and that the records of one rail reference do not mix records with and without `source.item`;
 - every buyer's intent in `buyer-intents.jsonl`: that its seal checks with the key beside it, that the key's ID is that key's, and its core fields; and that each record naming a buyer's intent finds it there, with the same ID, hash and key. A buyer's key never counts as one of the company's keys. A checker given the buyer's public keys MUST check that every buyer's intent is sealed by one of them;
 - in a dispute package, the seal of `dispute.json`, that each record it names is in the package, and that `summary.txt` has the hash it names.
 

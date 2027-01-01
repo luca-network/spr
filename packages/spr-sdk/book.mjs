@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import * as L from "@luca-network/spr";
 
-export const SDK_PRODUCER = { name: "spr-sdk", version: "0.7.0" };
+export const SDK_PRODUCER = { name: "spr-sdk", version: "0.7.1" };
 const RECORD_SCHEMA = "luca.record/0.7";   // SPR section 6; the hosted service seals the same schema
 const INTENT_SCHEMA = "luca.intent/0.1";
 const INTENT_STATUSES = ["open", "matched", "expired", "withdrawn"];
@@ -294,7 +294,9 @@ function lockOwnerGone(lock) {
 }
 const BUSY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 const SLEEP = new Int32Array(new SharedArrayBuffer(4));
-const paymentKey = (p) => `${p.entity}:${p.rail}:${p.source.id}`;
+// One payment: with source.item where one rail reference carries several, such as two transfers in one batch
+// transaction (SPR 0.7.1). A payment without an item keys, and so names its record, exactly as before.
+const paymentKey = (p) => `${p.entity}:${p.rail}:${p.source.id}${p.source.item !== undefined ? `#${p.source.item}` : ""}`;
 // What one import to Luca takes at most; a bigger book is sent in parts.
 export const PART_MAX_RECORDS = 4000;
 export const PART_MAX_BYTES = 8 * 1024 * 1024;
@@ -690,7 +692,18 @@ export class SprBook {
     if (!input.currency) throw new Error("currency is required");
     const currency = input.currency.toUpperCase();
     const sourceId = /^0x[0-9a-f]+$/i.test(input.source_id) ? input.source_id.toLowerCase() : input.source_id;
-    const key = `${this.cfg.entity}:${input.rail}:${sourceId}`;
+    const item = input.source_item ?? input.sourceItem;
+    const sourceItem = item === undefined || item === null ? undefined : String(item);
+    if (sourceItem !== undefined && !L.SOURCE_ITEM.test(sourceItem)) throw new Error("source_item is 1 to 128 visible ASCII characters, such as a transfer's log index");
+    const key = `${this.cfg.entity}:${input.rail}:${sourceId}${sourceItem !== undefined ? `#${sourceItem}` : ""}`;
+    // One reference is one payment, or several named by item, never both (SPEC section 6).
+    const base = `${this.cfg.entity}:${input.rail}:${sourceId}`;
+    for (const k of this.byPayment.keys()) {
+      if (sourceItem === undefined ? k.startsWith(`${base}#`) : k === base)
+        throw new Error(sourceItem === undefined
+          ? `${sourceId} already has payments named by source_item in this book; give this one its source_item too`
+          : `${sourceId} is already recorded as one payment without a source_item in this book`);
+    }
     const earlier = this.byPayment.get(key) ?? null;
     // Without occurred_at the record says so and takes the time of sealing; a retry keeps the time first sealed.
     const timeGiven = input.occurred_at !== undefined && input.occurred_at !== null;
@@ -741,7 +754,7 @@ export class SprBook {
       version, supersedes: earlier?.payload.record_id ?? null,
       changed: earlier ? Object.keys(facts).filter((k) => L.canonicalize(facts[k] ?? null) !== L.canonicalize(earlier.payload[k] ?? null)) : [],
       entity: this.cfg.entity, entity_id: this.cfg.entity, rail: input.rail, reported_by: "agent",
-      source: { id: sourceId, payload_sha256: L.hashSourcePayload(input) },
+      source: { id: sourceId, ...(sourceItem !== undefined ? { item: sourceItem } : {}), payload_sha256: L.hashSourcePayload(input) },
       ...facts,
       ...(timeNote ? { occurred_at_source: timeNote } : {}),
       ...(correction ? { correction } : {}),

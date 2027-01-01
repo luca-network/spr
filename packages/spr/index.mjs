@@ -218,6 +218,7 @@ export function checkRecord(p) {
   need(isStr(p.rail), "rail names the payment rail");
   need(["inflow", "outflow"].includes(p.direction), "direction is inflow or outflow");
   need(p.source && isStr(p.source.id), "source.id is the rail's own reference for the payment");
+  need(p.source?.item === undefined || isSourceItem(p.source.item), "source.item, where given, is 1 to 128 visible ASCII characters naming one payment within source.id");
   need(isStr(p.state), "state is given");
   need(isInt(p.amount_minor), "amount_minor is an integer in the currency's minor unit");
   need(isStr(p.currency), "currency is given");
@@ -509,6 +510,7 @@ export function checkSettlementGrade(p) {
     const ev = p.evidence ?? {};
     if (ev.kind !== "onchain" || !isStr(ev.chain) || !isStr(ev.tx_hash)) problems.push("a rail_anchored settlement gives the chain and the transaction in evidence (kind onchain, chain, tx_hash)");
     else if (String(ev.tx_hash).toLowerCase() !== String(p.source?.id ?? "").toLowerCase()) problems.push("a rail_anchored settlement's evidence.tx_hash is the payment's own source.id");
+    else if (p.source?.item !== undefined && ev.log_index !== undefined && String(ev.log_index) !== String(p.source.item)) problems.push("a rail_anchored settlement's evidence.log_index is the payment's own source.item");
   }
   return { grade: problems.length ? "self_reported" : sg.grade, stated: true, ok: problems.length === 0, problems };
 }
@@ -575,7 +577,11 @@ export function payeeKey(v) {
   return sc ? `${sc}:${val}` : val;
 }
 
-const paymentOf = (p) => `${p?.entity}|${p?.rail}|${p?.source?.id}`;
+// One payment: the entity, the rail and the rail's reference, with source.item where one reference carries several
+// payments, such as two transfers in one batch transaction (SPR 0.7.1, RFC 0010).
+export const SOURCE_ITEM = /^[\x21-\x7E]{1,128}$/;
+export const isSourceItem = (v) => typeof v === "string" && SOURCE_ITEM.test(v);
+const paymentOf = (p) => `${p?.entity}|${p?.rail}|${p?.source?.id}${p?.source?.item !== undefined ? `#${p.source.item}` : ""}`;
 const timeOf = (s) => (typeof s === "string" && INSTANT.test(s) ? Date.parse(s) : NaN);
 // The versions no other version in the set replaces.
 export function currentVersions(payloads) {
@@ -846,16 +852,26 @@ const isKeyId = (k) => typeof k === "string" && /^ed25519:[0-9a-f]{16}$/.test(k)
 // Problems in a set of records as a whole: one record ID with two different contents, or two records of one
 // payment with the same version number. Either means two writers sealed different facts (section 6).
 export function checkRecordSet(payloads) {
-  const problems = [], byId = new Map(), byVersion = new Map();
+  const problems = [], byId = new Map(), byVersion = new Map(), itemUse = new Map();
   for (const p of payloads) {
     const h = payloadSha256(p);
     const seen = byId.get(p?.record_id);
     if (seen !== undefined && seen !== h) problems.push(`record ${p.record_id} appears twice with different content`);
     byId.set(p?.record_id, h);
-    const k = `${p?.entity}|${p?.rail}|${p?.source?.id}|${p?.version}`;
+    const k = `${paymentOf(p)}|${p?.version}`;
+    const name = p?.source?.item !== undefined ? `${p?.source?.id} item ${p.source.item}` : p?.source?.id;
     const other = byVersion.get(k);
-    if (other && other.id !== p?.record_id) problems.push(`payment ${p?.source?.id} on ${p?.rail} has two version ${p?.version} records: ${other.id} and ${p?.record_id}`);
+    if (other && other.id !== p?.record_id) problems.push(`payment ${name} on ${p?.rail} has two version ${p?.version} records: ${other.id} and ${p?.record_id}`);
     else if (!other) byVersion.set(k, { id: p?.record_id });
+    // One reference is either one payment or several named by item, never both: a record without an item beside
+    // records with one leaves it unclear which payment it is.
+    const base = `${p?.entity}|${p?.rail}|${p?.source?.id}`, u = itemUse.get(base) ?? { with: false, without: false };
+    if (p?.source?.item !== undefined) u.with = true; else u.without = true;
+    itemUse.set(base, u);
+  }
+  for (const [base, u] of itemUse) if (u.with && u.without) {
+    const [, rail, id] = base.split("|");
+    problems.push(`payment ${id} on ${rail} has records with and without source.item, so it is unclear which payment a record without one is`);
   }
   return { ok: problems.length === 0, problems };
 }
