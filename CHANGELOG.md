@@ -2,6 +2,13 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## 0.7.2 (January 2027)
+
+- **The authorization a purchase was made under.** A record may carry `authorization_reference`, `{ scheme, value }` in the shape of UCP's `intent_reference`, naming the authorization a platform or a mandate holds for the purchase. For an AP2 purchase it is the Checkout Receipt's reference under `network.luca.ap2.checkout-mandate.1`, so the company's own sealed copy of the purchase points at the same mandate the merchant and AP2's dispute rules use. The checkers fail a record whose `authorization_reference` has another shape. `vectors.json` has four new cases, three of them must-fail.
+- **The SDKs.** `record_settlement` and `seal` take `authorization_reference`; a reference added to a payment sealed without one is taken as it comes, and a different one needs a correction. `ap2CheckoutMandateReference(presentation)` (`@luca-network/spr/ucp`) and `ap2_checkout_mandate_reference` (`spr.ucp`) work out the reference from the closed mandate as AP2 presents it.
+- **One payment within a transaction.** The SDK READMEs and RFC 0010 now say that `logIndex` and `source_item` are the log's index in the block, as the node reports it, and never its position in the receipt's list of logs.
+- Records without `authorization_reference` check as before, and books written by 0.7.1 open in 0.7.2 and the other way round.
+
 ## 0.7.1 (December 2026)
 
 - **Payments within one rail reference (RFC 0010, adopted).** One transaction can pay several parties, such as a batch payout on Base that makes one USDC transfer to each worker. A record may now carry `source.item`, which names one payment within `source.id`: on an EVM chain, the transfer's log index. The checkers identify a payment by entity, rail, `source.id` and `source.item`, so two transfers in one transaction are two payments, each with its own versions and record ID. Where a `rail_anchored` record with a `source.item` has `evidence.log_index`, the two must match. A package that records one rail reference both with and without `source.item` fails. `vectors.json` has seven new cases, five of them must-fail, and `proposed.json` has two settlement-grade cases for the log index.

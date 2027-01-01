@@ -322,6 +322,8 @@ def check_record(p: Any) -> dict:
     need(isinstance(p.get("source"), dict) and _str(p["source"].get("id")), "source.id is the rail's own reference for the payment")
     need(not isinstance(p.get("source"), dict) or "item" not in p["source"] or _source_item(p["source"]["item"]),
          "source.item, where given, is 1 to 128 visible ASCII characters naming one payment within source.id")
+    need("authorization_reference" not in p or is_authorization_reference(p["authorization_reference"]),
+         "authorization_reference, where given, is { scheme, value }: a reverse-domain scheme and 1 to 512 visible ASCII characters, as in UCP's intent_reference")
     need(_str(p.get("state")), "state is given")
     need(_safe_int(p.get("amount_minor")), "amount_minor is an integer in the currency's minor unit")
     need(_str(p.get("currency")), "currency is given")
@@ -785,6 +787,18 @@ def current_versions(payloads: list) -> list:
 # One payment: the entity, the rail and the rail's reference, with source.item where one reference carries several
 # payments, such as two transfers in one batch transaction (SPR 0.7.1, RFC 0010).
 SOURCE_ITEM = re.compile(r"[\x21-\x7E]{1,128}")
+
+
+# The authorization a purchase was made under, held by a platform or a mandate, named as UCP's intent_reference
+# names it: {scheme, value} (SPR 0.7.2). An AP2 purchase carries its Checkout Receipt reference under
+# network.luca.ap2.checkout-mandate.1.
+REVERSE_DOMAIN = re.compile(r"[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+")
+REFERENCE_VALUE = re.compile(r"[\x21-\x7E]{1,512}")
+
+
+def is_authorization_reference(r: Any) -> bool:
+    return (isinstance(r, dict) and set(r) <= {"scheme", "value"} and isinstance(r.get("scheme"), str) and len(r["scheme"]) <= 256
+            and REVERSE_DOMAIN.fullmatch(r["scheme"]) is not None and isinstance(r.get("value"), str) and REFERENCE_VALUE.fullmatch(r["value"]) is not None)
 
 
 def _source_item(v) -> bool:

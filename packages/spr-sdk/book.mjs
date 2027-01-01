@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import * as L from "@luca-network/spr";
 
-export const SDK_PRODUCER = { name: "spr-sdk", version: "0.7.1" };
+export const SDK_PRODUCER = { name: "spr-sdk", version: "0.7.2" };
 const RECORD_SCHEMA = "luca.record/0.7";   // SPR section 6; the hosted service seals the same schema
 const INTENT_SCHEMA = "luca.intent/0.1";
 const INTENT_STATUSES = ["open", "matched", "expired", "withdrawn"];
@@ -715,6 +715,11 @@ export class SprBook {
     const direction = input.direction ?? "outflow";
     const refs = paymentRefsOf(input, earlier?.payload);
     const network = settlementNetworkOf(input);
+    // The authorization the purchase was made under, held by a platform or a mandate (an AP2 Checkout Receipt's reference).
+    const authRef = input.authorization_reference ?? null;
+    if (authRef !== null && !L.isAuthorizationReference(authRef))
+      throw new Error("authorization_reference is { scheme, value }: a reverse-domain scheme and 1 to 512 visible ASCII characters, as in UCP's intent_reference");
+    const authorizationRef = authRef ? { scheme: authRef.scheme, value: authRef.value } : earlier?.payload.authorization_reference ?? null;
     // At a merchant: the buyer's own sealed intent, checked with the buyer's key, and how the buyer authenticated.
     const buyer = input.buyer_intent ? this.buyerIntentOf(input.buyer_intent, input.buyer_key, { at, amount: input.amount_minor, currency }) : null;
     const buyerIntent = buyer?.ref ?? earlier?.payload.buyer_intent ?? null;
@@ -727,6 +732,7 @@ export class SprBook {
       memo: input.memo ?? null, intent: i ? { intent_id: i.payload.intent_id, payload_sha256: i.seal.payload_sha256 } : null,
       ...(refs ? { payment_refs: refs } : {}),
       ...(network ? { settlement_network: network } : {}),
+      ...(authorizationRef ? { authorization_reference: authorizationRef } : {}),
       ...(buyerIntent ? { buyer_intent: buyerIntent } : {}),
       ...(buyerAuth ? { buyer_authentication: buyerAuth } : {}),
     };
@@ -738,7 +744,7 @@ export class SprBook {
       if (!changed.length) return { status: "unchanged", record_id: earlier.payload.record_id, seal: earlier.seal };
       // Taken as it comes: a pending payment clearing, and an order or processor reference added where none was sealed.
       const added = (k) => (k === "payment_refs" && Object.keys(earlier.payload.payment_refs ?? {}).every((f) => earlier.payload.payment_refs[f] === refs?.[f]))
-        || ((k === "buyer_intent" || k === "buyer_authentication" || k === "settlement_network") && earlier.payload[k] === undefined);
+        || ((k === "buyer_intent" || k === "buyer_authentication" || k === "settlement_network" || k === "authorization_reference") && earlier.payload[k] === undefined);
       const clearing = changed.every((k) => (k === "state" && earlier.payload.state === "pending") || added(k));
       const reason = typeof input.correction?.reason === "string" ? input.correction.reason.trim() : "";
       if (!clearing && !reason)

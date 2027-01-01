@@ -776,6 +776,123 @@
       "ok": false
     },
     {
+      "name": "an AP2 purchase, naming its Checkout Receipt reference",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example",
+        "authorization_reference": {
+          "scheme": "network.luca.ap2.checkout-mandate.1",
+          "value": "kjFJHx6UyAjcHwA_epgpYcWymzGZLlfhSlFTdVW1s-w"
+        }
+      },
+      "ok": true
+    },
+    {
+      "name": "must fail: an authorization_reference value with a space",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example",
+        "authorization_reference": {
+          "scheme": "network.luca.ap2.checkout-mandate.1",
+          "value": "kjFJ Hx6U"
+        }
+      },
+      "ok": false
+    },
+    {
+      "name": "must fail: an authorization_reference scheme that is not a reverse-domain name",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example",
+        "authorization_reference": {
+          "scheme": "AP2 checkout mandate",
+          "value": "kjFJHx6UyAjcHwA_epgpYcWymzGZLlfhSlFTdVW1s-w"
+        }
+      },
+      "ok": false
+    },
+    {
+      "name": "must fail: an authorization_reference with a member of its own",
+      "payload": {
+        "schema": "luca.record/0.7",
+        "record_id": "LR-X402-AB12CD34EF-v1",
+        "version": 1,
+        "supersedes": null,
+        "entity": "Example Co",
+        "entity_id": "example-co",
+        "rail": "x402",
+        "direction": "outflow",
+        "reported_by": "agent",
+        "source": {
+          "id": "0x5f2c0000000000000000000000000000000000000000000000000000000000aa"
+        },
+        "state": "cleared",
+        "amount_minor": 250000,
+        "currency": "USDC",
+        "occurred_at": "2026-10-21T17:04:05Z",
+        "time_zone": "UTC",
+        "settled_on": "2026-10-21",
+        "counterparty": "data.example",
+        "authorization_reference": {
+          "scheme": "network.luca.ap2.checkout-mandate.1",
+          "value": "kjFJHx6UyAjcHwA_epgpYcWymzGZLlfhSlFTdVW1s-w",
+          "note": "approved"
+        }
+      },
+      "ok": false
+    },
+    {
       "name": "version 2 with nothing replaced",
       "payload": {
         "schema": "luca.record/0.7",
