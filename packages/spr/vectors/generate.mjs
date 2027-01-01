@@ -110,6 +110,11 @@ const records = [
   { name: "must fail: an empty source.item", payload: { ...recordPayload, source: { ...recordPayload.source, item: "" } }, ok: false },
   { name: "must fail: a source.item with a space", payload: { ...recordPayload, source: { ...recordPayload.source, item: "log 18" } }, ok: false },
   { name: "must fail: a source.item that is a number", payload: { ...recordPayload, source: { ...recordPayload.source, item: 18 } }, ok: false },
+  // authorization_reference (SPR 0.7.2): the authorization a purchase was made under, held by a platform or a mandate.
+  { name: "an AP2 purchase, naming its Checkout Receipt reference", payload: { ...recordPayload, authorization_reference: { scheme: "network.luca.ap2.checkout-mandate.1", value: "kjFJHx6UyAjcHwA_epgpYcWymzGZLlfhSlFTdVW1s-w" } }, ok: true },
+  { name: "must fail: an authorization_reference value with a space", payload: { ...recordPayload, authorization_reference: { scheme: "network.luca.ap2.checkout-mandate.1", value: "kjFJ Hx6U" } }, ok: false },
+  { name: "must fail: an authorization_reference scheme that is not a reverse-domain name", payload: { ...recordPayload, authorization_reference: { scheme: "AP2 checkout mandate", value: "kjFJHx6UyAjcHwA_epgpYcWymzGZLlfhSlFTdVW1s-w" } }, ok: false },
+  { name: "must fail: an authorization_reference with a member of its own", payload: { ...recordPayload, authorization_reference: { scheme: "network.luca.ap2.checkout-mandate.1", value: "kjFJHx6UyAjcHwA_epgpYcWymzGZLlfhSlFTdVW1s-w", note: "approved" } }, ok: false },
   { name: "version 2 with nothing replaced", payload: { ...recordPayload, version: 2 }, ok: false },
   { name: "an amount in decimal units", payload: { ...recordPayload, amount_minor: "2.50" }, ok: false },
   { name: "a local time with no offset", payload: { ...recordPayload, occurred_at: "2026-10-21T17:04:05" }, ok: false },

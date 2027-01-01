@@ -8,6 +8,10 @@ export declare function sha256Hex(data: string | Uint8Array): string;
 export declare function payloadSha256(payload: unknown): string;
 export declare function hashSourcePayload(value: unknown): string;
 export declare const SOURCE_ITEM: RegExp;
+export declare const REVERSE_DOMAIN: RegExp;
+export declare const REFERENCE_VALUE: RegExp;
+/** True when the value may be an authorization_reference: { scheme, value }, as UCP's intent_reference (SPR 0.7.2). */
+export declare function isAuthorizationReference(value: unknown): boolean;
 /** True when the value may be a source.item: 1 to 128 visible ASCII characters naming one payment within source.id (SPR 0.7.1). */
 export declare function isSourceItem(value: unknown): boolean;
 

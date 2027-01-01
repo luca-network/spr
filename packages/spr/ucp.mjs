@@ -4,13 +4,24 @@
 // completed (consent rules C1, C2, C3 and C9 of SPEC section 5.1), and whether the order was within the intent's
 // limits (C4, C5). The total across every purchase under the intent (C7) and nonce reuse (C6) need the company's full
 // book. Specification and vectors: https://luca.network/ucp/schemes/spr-intent-nonce/ . Apache-2.0.
-import { createPublicKey } from "node:crypto";
+import { createHash, createPublicKey } from "node:crypto";
 import * as L from "./index.mjs";
 
 export const UCP_INTENT_REFERENCE_SCHEME = "network.luca.spr.intent-nonce.1";
 const SCHEME = UCP_INTENT_REFERENCE_SCHEME;
 const VALUE = /^0x[0-9a-f]{64}$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+// network.luca.ap2.checkout-mandate.1: the reference to a closed AP2 Checkout Mandate, the same bytes as AP2's
+// Checkout Receipt reference: SHA-256 of the closed mandate's issuer-signed JWT, base64url without padding.
+// Specification and vectors: https://luca.network/ucp/schemes/ap2-checkout-mandate/ .
+export const AP2_CHECKOUT_MANDATE_SCHEME = "network.luca.ap2.checkout-mandate.1";
+export function ap2CheckoutMandateReference(presentation) {
+  if (typeof presentation !== "string" || !presentation.includes("~~")) throw new Error("presentation is the closed Checkout Mandate as AP2 presents it (an SD-JWT chain with ~~)");
+  const jwt = presentation.slice(presentation.lastIndexOf("~~") + 2).split("~", 1)[0];
+  if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(jwt)) throw new Error("the closed mandate's issuer-signed JWT is not a compact JWT");
+  return { scheme: AP2_CHECKOUT_MANDATE_SCHEME, value: createHash("sha256").update(jwt, "ascii").digest("base64url") };
+}
 
 // The reference an Order carries for purchase number seq under a sealed intent.
 export function intentReferenceFor(intentPayloadSha256, seq = 0) {

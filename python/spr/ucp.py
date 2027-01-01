@@ -19,6 +19,22 @@ def _t(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+AP2_CHECKOUT_MANDATE_SCHEME = "network.luca.ap2.checkout-mandate.1"
+_JWT = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+
+
+def ap2_checkout_mandate_reference(presentation: str) -> dict:
+    """The reference to a closed AP2 Checkout Mandate: SHA-256 of its issuer-signed JWT, base64url without padding,
+    the same value as AP2's Checkout Receipt reference. https://luca.network/ucp/schemes/ap2-checkout-mandate/"""
+    if not isinstance(presentation, str) or "~~" not in presentation:
+        raise ValueError("presentation is the closed Checkout Mandate as AP2 presents it (an SD-JWT chain with ~~)")
+    jwt = presentation.rsplit("~~", 1)[-1].split("~", 1)[0]
+    if not _JWT.fullmatch(jwt):
+        raise ValueError("the closed mandate's issuer-signed JWT is not a compact JWT")
+    import base64, hashlib
+    return {"scheme": AP2_CHECKOUT_MANDATE_SCHEME, "value": base64.urlsafe_b64encode(hashlib.sha256(jwt.encode("ascii")).digest()).rstrip(b"=").decode("ascii")}
+
+
 def intent_reference_for(intent_payload_sha256: str, seq: int = 0) -> dict:
     """The reference an Order carries for purchase number seq under a sealed intent."""
     return {"scheme": UCP_INTENT_REFERENCE_SCHEME, "value": L.intent_nonce(intent_payload_sha256, seq)}

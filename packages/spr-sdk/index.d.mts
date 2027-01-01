@@ -28,6 +28,9 @@ export interface SettlementInput {
   rail: string; source_id: string;
   /** One payment within source_id, when the rail reference holds several (SPR 0.7.1): the transfer's log index in a batch transaction. 1 to 128 visible ASCII characters; a number is written as text. */
   source_item?: string | number;
+  /** The authorization the purchase was made under, held by a platform or a mandate, as UCP's intent_reference names it.
+   * For an AP2 purchase: ap2CheckoutMandateReference(presentation) from @luca-network/spr/ucp, the Checkout Receipt's reference. */
+  authorization_reference?: { scheme: string; value: string };
   amount_minor: number; currency: string; occurred_at?: string; counterparty?: string;
   /** Only to correct a payment already sealed with different facts: the new version carries the reason. */
   correction?: { reason: string };

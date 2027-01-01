@@ -219,6 +219,8 @@ export function checkRecord(p) {
   need(["inflow", "outflow"].includes(p.direction), "direction is inflow or outflow");
   need(p.source && isStr(p.source.id), "source.id is the rail's own reference for the payment");
   need(p.source?.item === undefined || isSourceItem(p.source.item), "source.item, where given, is 1 to 128 visible ASCII characters naming one payment within source.id");
+  need(p.authorization_reference === undefined || isAuthorizationReference(p.authorization_reference),
+    "authorization_reference, where given, is { scheme, value }: a reverse-domain scheme and 1 to 512 visible ASCII characters, as in UCP's intent_reference");
   need(isStr(p.state), "state is given");
   need(isInt(p.amount_minor), "amount_minor is an integer in the currency's minor unit");
   need(isStr(p.currency), "currency is given");
@@ -580,6 +582,13 @@ export function payeeKey(v) {
 // One payment: the entity, the rail and the rail's reference, with source.item where one reference carries several
 // payments, such as two transfers in one batch transaction (SPR 0.7.1, RFC 0010).
 export const SOURCE_ITEM = /^[\x21-\x7E]{1,128}$/;
+// The authorization a purchase was made under, held by a platform or a mandate, named as UCP's intent_reference names
+// it: { scheme, value } (SPR 0.7.2). An AP2 purchase carries its Checkout Receipt reference under
+// network.luca.ap2.checkout-mandate.1. The record says which authorization; the authorization itself stays with whoever holds it.
+export const REVERSE_DOMAIN = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$/;
+export const REFERENCE_VALUE = /^[\x21-\x7E]{1,512}$/;
+export const isAuthorizationReference = (r) => r !== null && typeof r === "object" && !Array.isArray(r) && Object.keys(r).every((k) => k === "scheme" || k === "value")
+  && typeof r.scheme === "string" && REVERSE_DOMAIN.test(r.scheme) && r.scheme.length <= 256 && typeof r.value === "string" && REFERENCE_VALUE.test(r.value);
 export const isSourceItem = (v) => typeof v === "string" && SOURCE_ITEM.test(v);
 const paymentOf = (p) => `${p?.entity}|${p?.rail}|${p?.source?.id}${p?.source?.item !== undefined ? `#${p.source.item}` : ""}`;
 const timeOf = (s) => (typeof s === "string" && INSTANT.test(s) ? Date.parse(s) : NaN);

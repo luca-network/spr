@@ -45,6 +45,27 @@ class Vectors(unittest.TestCase):
             expected = "LR-X402-" + hashlib.sha256(f"Example Co:x402:{other}".encode()).hexdigest()[:10].upper() + "-v1"
             self.assertEqual(c["record_id"], expected)
 
+    def test_authorization_reference(self):
+        # SPR 0.7.2: an AP2 purchase names its Checkout Receipt reference, the same value as the JavaScript helper's.
+        import base64, hashlib
+        from spr.format import check_record
+        from spr.ucp import ap2_checkout_mandate_reference, AP2_CHECKOUT_MANDATE_SCHEME
+        jwt = "eyJhbGciOiJFUzI1NiJ9.eyJjaGVja291dF9oYXNoIjoiYWJjIn0.c2lnbmF0dXJl"
+        pres = "eyJvcGVuIjp0cnVlfQ.e30.c2ln~WyJhIiwiYiJd~~" + jwt + "~WyJzYWx0IiwiaXRlbSIsMV0~eyJhbGciOiJFUzI1NiJ9.eyJub25jZSI6IjEifQ.a2I"
+        ref = ap2_checkout_mandate_reference(pres)
+        self.assertEqual(ref["scheme"], AP2_CHECKOUT_MANDATE_SCHEME)
+        self.assertEqual(ref["value"], base64.urlsafe_b64encode(hashlib.sha256(jwt.encode()).digest()).rstrip(b"=").decode())
+        with tempfile.TemporaryDirectory() as d:
+            book = SprBook(dir=d, agent_id="agt_office", entity="Example Co")
+            book.seal(rail="card", source_id="ch_3Q1", amount_minor=4299, currency="USD", occurred_at="2027-01-01T18:00:00Z")
+            r = book.seal(rail="card", source_id="ch_3Q1", amount_minor=4299, currency="USD", occurred_at="2027-01-01T18:00:00Z", authorization_reference=ref)
+            self.assertEqual(r["status"], "new_version")
+            p = book.records[-1]["payload"]
+            self.assertEqual(p["authorization_reference"], ref)
+            self.assertTrue(check_record(p)["ok"])
+            with self.assertRaises(ValueError):
+                book.seal(rail="card", source_id="ch_3Q2", amount_minor=1, currency="USD", authorization_reference={"scheme": "AP2", "value": "x y"})
+
     def test_python_default_key_order_is_not_spr(self):
         d = {"￿": 1, "\U0001F600": 2, "a": 3, "": 4}
         self.assertNotEqual(json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False), spr.canonicalize(d))

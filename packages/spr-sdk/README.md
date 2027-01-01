@@ -72,6 +72,10 @@ If the check cannot confirm the transfer, `status` is `unverified`, `record` is 
 
 `verifyOnChainSettlement({ transaction, network, asset, payer, payee, nonce, value }, { rpcUrl })` runs the same check on its own, for a payment you seal with `book.seal` afterwards.
 
+**A purchase under a platform's authorization.** When an agent buys through AP2, or another platform holds the approval, seal the company's copy with `authorization_reference`: for AP2, `ap2CheckoutMandateReference(presentation)` from `@luca-network/spr/ucp` gives the Checkout Receipt's reference from the closed mandate. The record then names the same mandate the merchant holds, without holding the mandate itself.
+
+**One transaction, several payments.** A batch payout can pay several people in one transaction. Seal each transfer as its own payment with `source_item`, the transfer's log index, and pass the same number to the chain check as `logIndex` in the payment: `verifyOnChainSettlement({ ...payment, logIndex: 20 })`. The log index is the `logIndex` the node reports for the log, counted across the block; it is not the log's position in the receipt. Without `logIndex`, two matching transfers in one transaction return `transfer_ambiguous` with the candidates, and nothing is sealed. A book records one transaction either with `source_item` on every payment or on none (SPR 0.7.1, RFC 0010).
+
 Sellers and facilitators change nothing. A call without `luca` options passes straight through. A Base Sepolia walkthrough, from the faucet through a local seller, is in [`examples/base-sepolia`](../../examples/base-sepolia/README.md).
 
 ## MPP and AP2: checked before paying

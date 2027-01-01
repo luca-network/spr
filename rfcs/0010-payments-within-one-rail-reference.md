@@ -39,6 +39,12 @@ A checker reports, and a package fails on, a rail reference whose records mix re
 
 The SDKs' chain check reads the transfer's log index and puts it in the evidence. Where the transaction moved the asset more than once, it also names the count. Where a transaction holds more than one transfer of the same amount from the payer to the payee, the check asks for the one paid (`logIndex`) and seals nothing until it is named.
 
+The log index is the log's `logIndex` as the node reports it, which counts every log in the block. It is not the log's position in the transaction receipt's list of logs. In a batch payout whose two USDC transfers are logs 18 and 20 of the block, their positions in the receipt may be 0 and 2; `source.item` is `"18"` or `"20"`, and the chain check takes the same number in the payment it is given:
+
+```js
+await verifyOnChainSettlement({ transaction, network, asset, payer, payee, value, logIndex: 20 });
+```
+
 ## Compatibility
 
 Records and books from earlier versions open and check unchanged, and keep their record IDs. A checker from before 0.7.1 keeps `source.item` as a member it does not know. Such a checker still reports two records of one transaction with the same version number, as it did before.

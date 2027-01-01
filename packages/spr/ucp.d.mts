@@ -15,5 +15,8 @@ export interface IntentReferenceCheck {
   coverage_check: "within_limits" | "currency_differs" | "over_cap" | "payee_differs" | "unresolved" | "not_evaluated";
   problems: string[];
 }
+export declare const AP2_CHECKOUT_MANDATE_SCHEME: "network.luca.ap2.checkout-mandate.1";
+/** The reference to a closed AP2 Checkout Mandate: the same value as AP2's Checkout Receipt reference. */
+export declare function ap2CheckoutMandateReference(presentation: string): { scheme: "network.luca.ap2.checkout-mandate.1"; value: string };
 export declare function intentReferenceFor(intentPayloadSha256: string, seq?: number): IntentReference;
 export declare function checkIntentReference(input: { reference: IntentReference | null; evidence?: IntentReferenceEvidence | null; order?: IntentReferenceOrder | null }): IntentReferenceCheck;

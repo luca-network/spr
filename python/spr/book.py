@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from . import format as L
 
-SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.7.1"}
+SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.7.2"}
 RECORD_SCHEMA = "luca.record/0.7"
 INTENT_SCHEMA = "luca.intent/0.1"
 CLOCK_SKEW = timedelta(minutes=2)
@@ -863,7 +863,7 @@ class SprBook:
              counterparty_type: Optional[str] = None, counterparty_id=None, receipt: Optional[dict] = None,
              order_id: Optional[str] = None, processor_transaction_id: Optional[str] = None, invoice_ref: Optional[str] = None,
              buyer_intent: Optional[dict] = None, buyer_key=None, buyer_authentication: Optional[dict] = None,
-             confirmed_by: Optional[str] = None, source_item=None,
+             confirmed_by: Optional[str] = None, source_item=None, authorization_reference: Optional[dict] = None,
              ) -> dict:
         if not rail or not source_id:
             raise ValueError("rail and source_id are required")
@@ -907,6 +907,13 @@ class SprBook:
         net = _settlement_network_of(settlement_network, network, evidence)
         if net:
             facts["settlement_network"] = net
+        # The authorization the purchase was made under, held by a platform or a mandate (an AP2 Checkout Receipt's reference).
+        if authorization_reference is not None and not L.is_authorization_reference(authorization_reference):
+            raise ValueError("authorization_reference is {scheme, value}: a reverse-domain scheme and 1 to 512 visible ASCII characters, as in UCP's intent_reference")
+        auth_ref = ({"scheme": authorization_reference["scheme"], "value": authorization_reference["value"]} if authorization_reference is not None
+                    else (earlier["payload"].get("authorization_reference") if earlier else None))
+        if auth_ref:
+            facts["authorization_reference"] = auth_ref
         if b_intent:
             facts["buyer_intent"] = b_intent
         if b_auth:
@@ -921,7 +928,7 @@ class SprBook:
             # Taken as it comes: a pending payment clearing, and an order or processor reference added where none was sealed.
             had = earlier["payload"].get("payment_refs") or {}
             added = lambda k: ((k == "payment_refs" and all((refs or {}).get(f) == v for f, v in had.items()))
-                               or (k in ("buyer_intent", "buyer_authentication", "settlement_network") and k not in earlier["payload"]))
+                               or (k in ("buyer_intent", "buyer_authentication", "settlement_network", "authorization_reference") and k not in earlier["payload"]))
             clearing = all((k == "state" and earlier["payload"].get("state") == "pending") or added(k) for k in changed)
             reason = (correction or {}).get("reason")
             reason = reason.strip() if isinstance(reason, str) else ""
