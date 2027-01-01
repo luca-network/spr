@@ -25,7 +25,10 @@ export interface IntentReceipt {
 export type Authority = "self-declared" | "none";
 export interface SettlementInput {
   /** ISO 8601 with its offset (Z or ±hh:mm); a time without one is refused. Omitted: the time of sealing, and the record says so. */
-  rail: string; source_id: string; amount_minor: number; currency: string; occurred_at?: string; counterparty?: string;
+  rail: string; source_id: string;
+  /** One payment within source_id, when the rail reference holds several (SPR 0.7.1): the transfer's log index in a batch transaction. 1 to 128 visible ASCII characters; a number is written as text. */
+  source_item?: string | number;
+  amount_minor: number; currency: string; occurred_at?: string; counterparty?: string;
   /** Only to correct a payment already sealed with different facts: the new version carries the reason. */
   correction?: { reason: string };
   intent_id?: string; memo?: string; state?: "cleared" | "pending"; direction?: "outflow" | "inflow"; nonce?: string | null;

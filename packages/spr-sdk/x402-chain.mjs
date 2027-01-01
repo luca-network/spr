@@ -60,7 +60,7 @@ function logsOf(receipt, asset) {
     let decoded;
     try { decoded = decodeEventLog({ abi: USDC_EVENTS, data: log.data, topics: log.topics }); }
     catch { continue; }
-    if (decoded.eventName === "Transfer") transfers.push(decoded.args);
+    if (decoded.eventName === "Transfer") transfers.push({ ...decoded.args, logIndex: log.logIndex == null ? null : Number(log.logIndex) });
     if (decoded.eventName === "AuthorizationUsed") authorizations.push(decoded.args);
   }
   return { transfers, authorizations };
@@ -114,7 +114,11 @@ export async function verifyOnChainSettlement(payment, option = {}) {
       details: { transaction: tx, status: receipt.status ?? null } };
   }
   const { transfers, authorizations } = logsOf(receipt, asset);
-  const toPayee = transfers.filter((t) => same(t.to, payee));
+  // A batch transaction can pay several payees, or one payee more than once (SPR 0.7.1). logIndex names the one.
+  const wanted = payment.logIndex ?? payment.log_index;
+  const pick = wanted === undefined || wanted === null || wanted === "" ? null : Number(wanted);
+  if (pick !== null && !Number.isSafeInteger(pick)) return { ok: false, code: "invalid_log_index", reason: "logIndex is the position of the transfer's log in the transaction, a whole number" };
+  const toPayee = transfers.filter((t) => same(t.to, payee) && (pick === null || t.logIndex === pick));
   const fromPayer = toPayee.filter((t) => same(t.from, payer));
   if (fromPayer.length === 0) {
     const code = toPayee.length ? "payer_mismatch" : "transfer_missing";
@@ -142,6 +146,13 @@ export async function verifyOnChainSettlement(payment, option = {}) {
   if (amount == null) {
     return { ok: false, code: "amount_not_safe", reason: "The transfer's value does not fit an integer the record can store" };
   }
+  const matching = fromPayer.filter((t) => minorOf(t.value) === amount);
+  if (matching.length > 1) {
+    return { ok: false, code: "transfer_ambiguous",
+      reason: `The transaction has ${matching.length} transfers of this amount from the payer to the payee. Name the one paid with logIndex.`,
+      details: { transaction: tx, log_indexes: matching.map((t) => t.logIndex) } };
+  }
+  const logIndex = matching[0]?.logIndex ?? null;
   let authorizationNonce = null;
   if (payment.nonce) {
     const match = authorizations.filter((a) => same(a.nonce, payment.nonce));
@@ -173,7 +184,10 @@ export async function verifyOnChainSettlement(payment, option = {}) {
     ok: true, code: "verified", chain: resolved.name, amount_minor: amount, occurred_at: occurredAt,
     evidence: {
       verified: true, chain: resolved.name, block_number: String(receipt.blockNumber), block_timestamp: occurredAt,
-      transfer: { from: payer.toLowerCase(), to: payee.toLowerCase(), value: String(amount) },
+      transfer: { from: payer.toLowerCase(), to: payee.toLowerCase(), value: String(amount), ...(logIndex !== null ? { log_index: logIndex } : {}) },
+      // Where the transaction moved the asset more than once, the transfer paid is named by its log index, and a
+      // record of it carries the same as source.item (SPR 0.7.1).
+      ...(logIndex !== null && transfers.length > 1 ? { log_index: logIndex, transfers_in_transaction: transfers.length } : {}),
       authorization_nonce: authorizationNonce,
     },
   };

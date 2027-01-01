@@ -2,6 +2,12 @@
 
 Versions apply to all four packages together: `@luca-network/spr`, `@luca-network/spr-sdk`, `@luca-network/spr-mcp` and `spr-sdk` for Python. The format is draft 1 throughout (`spr/draft-1`); a book written by any of these versions opens in any other.
 
+## 0.7.1 (December 2026)
+
+- **Payments within one rail reference (RFC 0010, adopted).** One transaction can pay several parties, such as a batch payout on Base that makes one USDC transfer to each worker. A record may now carry `source.item`, which names one payment within `source.id`: on an EVM chain, the transfer's log index. The checkers identify a payment by entity, rail, `source.id` and `source.item`, so two transfers in one transaction are two payments, each with its own versions and record ID. Where a `rail_anchored` record with a `source.item` has `evidence.log_index`, the two must match. A package that records one rail reference both with and without `source.item` fails. `vectors.json` has seven new cases, five of them must-fail, and `proposed.json` has two settlement-grade cases for the log index.
+- **The SDKs.** `record_settlement` and `seal` (JavaScript and Python) take `source_item`; a number is written as text. A book refuses to record one transaction both ways. The chain check (`verifyOnChainSettlement`, and `verifyOnChain` in `withLuca`) takes `logIndex` to read one transfer of a batch, returns `transfer_ambiguous` with the candidate log indexes when two transfers match and none is named, and puts the log index it read in the evidence.
+- Records without `source.item` keep their record IDs and check as before, and books written by 0.7.0 open in 0.7.1 and the other way round. RFC 0010 is open for comments until 8 January 2027.
+
 ## 0.7.0 (December 2026)
 
 - **The consent rules are part of the format (RFC 0002, accepted).** SPEC.md has a new section 5.1 with the twelve rules (C1 to C9, I1, B1, M1), how a checker reports a rule it cannot settle and an outflow with no intent, and when a package fails. The 23 consent cases move from `proposed.json` to `vectors.json`, so a checker conforms only when it gives the same answers on them. The checkers have worked the rules out this way since 0.3.0; their last line now reads `Consent rules (section 5.1)`.

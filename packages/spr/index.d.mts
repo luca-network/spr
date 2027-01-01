@@ -7,6 +7,9 @@ export declare function canonicalize(value: unknown): string;
 export declare function sha256Hex(data: string | Uint8Array): string;
 export declare function payloadSha256(payload: unknown): string;
 export declare function hashSourcePayload(value: unknown): string;
+export declare const SOURCE_ITEM: RegExp;
+/** True when the value may be a source.item: 1 to 128 visible ASCII characters naming one payment within source.id (SPR 0.7.1). */
+export declare function isSourceItem(value: unknown): boolean;
 
 export type SealAlgorithm = "ed25519" | "ed25519-digest";
 export interface Seal { payload_sha256: string; signature: string; key_id: string; algorithm: SealAlgorithm | string }

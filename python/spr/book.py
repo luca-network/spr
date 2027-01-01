@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from . import format as L
 
-SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.7.0"}
+SDK_PRODUCER = {"name": "spr-sdk-python", "version": "0.7.1"}
 RECORD_SCHEMA = "luca.record/0.7"
 INTENT_SCHEMA = "luca.intent/0.1"
 CLOCK_SKEW = timedelta(minutes=2)
@@ -117,7 +117,9 @@ def _record_summary(r):
 
 
 def _payment_key(p):
-    return f"{p['entity']}:{p['rail']}:{p['source']['id']}"
+    # With source.item where one rail reference carries several payments (SPR 0.7.1); without one, as before.
+    src = p["source"]
+    return f"{p['entity']}:{p['rail']}:{src['id']}" + (f"#{src['item']}" if "item" in src else "")
 
 
 def _set_aside_torn_tail(path):
@@ -861,7 +863,7 @@ class SprBook:
              counterparty_type: Optional[str] = None, counterparty_id=None, receipt: Optional[dict] = None,
              order_id: Optional[str] = None, processor_transaction_id: Optional[str] = None, invoice_ref: Optional[str] = None,
              buyer_intent: Optional[dict] = None, buyer_key=None, buyer_authentication: Optional[dict] = None,
-             confirmed_by: Optional[str] = None,
+             confirmed_by: Optional[str] = None, source_item=None,
              ) -> dict:
         if not rail or not source_id:
             raise ValueError("rail and source_id are required")
@@ -871,7 +873,16 @@ class SprBook:
             raise ValueError("currency is required")
         cur = currency.upper()
         src = source_id.lower() if re.fullmatch(r"0x[0-9a-fA-F]+", source_id) else source_id
-        key = f"{self.entity}:{rail}:{src}"
+        item = None if source_item is None else str(source_item)
+        if item is not None and not L._source_item(item):
+            raise ValueError("source_item is 1 to 128 visible ASCII characters, such as a transfer's log index")
+        key = f"{self.entity}:{rail}:{src}" + (f"#{item}" if item is not None else "")
+        # One reference is one payment, or several named by item, never both (SPEC section 6).
+        base = f"{self.entity}:{rail}:{src}"
+        for k in self._by_payment:
+            if (k.startswith(base + "#") if item is None else k == base):
+                raise ValueError(f"{src} already has payments named by source_item in this book; give this one its source_item too" if item is None
+                                 else f"{src} is already recorded as one payment without a source_item in this book")
         earlier = self._by_payment.get(key)
         # Without occurred_at the record says so and takes the time of sealing; a retry keeps the time first sealed.
         given = occurred_at is not None
@@ -925,7 +936,7 @@ class SprBook:
                         "counterparty": counterparty, "intent_id": intent_id, "memo": memo, "state": state, "nonce": nonce, "evidence": evidence,
                         "network": network, "evidence_type": evidence_type, "settlement_provider": settlement_provider,
                         "counterparty_type": counterparty_type, "counterparty_id": counterparty_id, "receipt": receipt,
-                        "order_id": order_id, "processor_transaction_id": processor_transaction_id, "invoice_ref": invoice_ref,
+                        "order_id": order_id, "processor_transaction_id": processor_transaction_id, "invoice_ref": invoice_ref, "source_item": source_item,
                         "confirmed_by": confirmed_by,
                         }.items() if v is not None}
         payload = {
@@ -933,7 +944,7 @@ class SprBook:
             "version": version, "supersedes": earlier["payload"]["record_id"] if earlier else None,
             "changed": [k for k in facts if earlier and L.canonicalize(facts[k]) != L.canonicalize(earlier["payload"].get(k))],
             "entity": self.entity, "entity_id": self.entity, "rail": rail, "reported_by": "agent",
-            "source": {"id": src, "payload_sha256": L.hash_source_payload(source_input)},
+            "source": {"id": src, **({"item": item} if item is not None else {}), "payload_sha256": L.hash_source_payload(source_input)},
             **facts,
             **({"occurred_at_source": time_note} if time_note else {}),
             **({"correction": fix} if fix else {}),
